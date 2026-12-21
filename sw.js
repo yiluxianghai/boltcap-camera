@@ -1,11 +1,11 @@
-const version='boltcap-v2'
-const assets=['./','./style.css','./app.js','./quality.js','./files.js','./storage.js','./app.webmanifest','./icon.png','./large.png']
+const version='boltcap-v3'
+const assets=['./','./style.css','./app.js','./batch.js','./voice.js','./quality.js','./files.js','./storage.js','./app.webmanifest','./icon.png','./large.png']
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const cache=await caches.open(version)
   await Promise.all(assets.map(async path=>{
     const response=await fetch(path,{cache:'reload'})
     if (!response.ok || new URL(response.url).origin!==location.origin) throw Error('无法缓存 '+path)
-    if (path==='./' && !(await response.clone().text()).includes('id="finder"')) throw Error('登录后请重新打开')
+    if (path==='./' && !(await response.clone().text()).includes('id="finder"')) throw Error('无法缓存首页')
     const type=response.headers.get('Content-Type')
     if (path!=='./' && type?.includes('text/html')) throw Error('未载入 '+path)
     if (!response.redirected) return cache.put(path,response)

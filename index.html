@@ -43,9 +43,49 @@
 <dialog id="batch">
 <form id="form">
 <div class="bar"><h2>本批信息</h2><button type="button" data-dismiss>取消</button></div>
-<div id="fields"></div>
-<p>保存在当前设备。更改批次信息后从第 1 处开始。</p>
-<button class="primary">保存本批信息</button>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-3 0h6"/></symbol></svg>
+<div id="speech">
+  <button type="button" id="dictate" data-voice="all"><svg aria-hidden="true"><use href="#mic"/></svg><span>整段口述，自动填写</span></button>
+  <button type="button" id="showText" aria-expanded="false" aria-controls="spoken">听写文本</button>
+</div>
+<p id="example">例如“来源项目，项目名称滨江苑，上传人张三，部位屋面，结构类型框架，问题描述防水层起鼓”。</p>
+<textarea hidden id="spoken" rows="3" aria-label="整段口述文本" placeholder="可用键盘听写或粘贴整段文字，自动填到下方"></textarea>
+<div id="voiceState" role="status" hidden></div>
+<div id="fields">
+  <div class="sourceLine">
+    <span id="sourceTitle">来源</span>
+    <div role="group" aria-labelledby="sourceTitle" id="sourceOptions">
+      <button type="button" data-source="项目">项目</button>
+      <button type="button" data-source="网络">网络</button>
+    </div>
+    <button type="button" data-voice="source" aria-label="口述来源"></button>
+  </div>
+  <div id="projectLine">
+    <label for="projectName">项目名称 <small>选填</small></label>
+    <div class="entry"><input id="projectName" name="project" maxlength="80" placeholder="填写项目名称"><button type="button" data-voice="project" aria-label="口述项目名称"></button></div>
+  </div>
+  <div>
+    <label for="uploader">上传人</label>
+    <div class="entry"><input id="uploader" name="uploader" required maxlength="80" placeholder="姓名"><button type="button" data-voice="uploader" aria-label="口述上传人"></button></div>
+  </div>
+  <div>
+    <label for="part">照片部位 <small>选填</small></label>
+    <div id="parts" role="group" aria-label="照片部位分类">
+      <button type="button">地下</button><button type="button">屋面</button><button type="button">外墙</button><button type="button">室内</button>
+    </div>
+    <div class="entry"><input id="part" name="part" maxlength="80" placeholder="选择上方分类或自填"><button type="button" data-voice="part" aria-label="口述照片部位"></button></div>
+  </div>
+  <div>
+    <label for="structure">结构类型</label>
+    <div class="entry"><input id="structure" name="structure" required maxlength="80" placeholder="如框架、剪力墙"><button type="button" data-voice="structure" aria-label="口述结构类型"></button></div>
+  </div>
+  <div>
+    <label for="description">问题描述</label>
+    <div class="entry"><textarea id="description" name="description" required rows="2" maxlength="1500" placeholder="描述现场情况，无问题可填“无”"></textarea><button type="button" data-voice="description" aria-label="口述问题描述"></button></div>
+  </div>
+</div>
+<p id="resetHint" hidden>修改已有批次信息后，将从第 1 处重新开始。</p>
+<button class="primary" id="saveBatch">保存本批信息</button>
 </form></dialog>
 <dialog id="review"><h2>照片质量未达标</h2>
 <img id="sample" alt="已拍照片"><p id="reason"></p>

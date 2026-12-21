@@ -1,9 +1,10 @@
+import {labels,keys} from './batch.js'
 const utf8 = new TextEncoder()
 const encode = text => utf8.encode(text)
 const hex = buffer => Array.from(new Uint8Array(buffer), b=>b.toString(16).padStart(2,'0')).join('')
 const hash = async bytes => hex(await crypto.subtle.digest('SHA-256',bytes))
-export const keys = ['project','building','floor','axis','part','category','structure','stage','shooter']
-export const names = ['项目名称','楼栋','楼层','轴线','部位','项目类别','结构类型','施工阶段','拍摄人']
+const legacyKeys = ['project','building','floor','axis','part','category','structure','stage','shooter']
+const legacyLabels = {building:'楼栋',floor:'楼层',axis:'轴线',category:'项目类别',stage:'施工阶段',shooter:'拍摄人'}
 export const shotName = mode => mode==='wide' ? '全景' : '特写'
 
 function imageParts(data) {
@@ -85,7 +86,8 @@ export async function stamp(photo, row, signer) {
   const day=row.taken_at.slice(0,10).replaceAll('-','')
   const sn=signer.kid+'-'+day+'-'+row.seq.toString().padStart(6,'0')
   const record={v:1,kid:signer.kid,sn,digest,time:row.taken_at}
-  for (const k of [...keys,'device','label','shot']) record[k]=row[k]
+  const metadata=row.source ? keys : legacyKeys
+  for (const k of [...metadata,'device','label','shot']) record[k]=row[k]
   const json=JSON.stringify(record,Object.keys(record).sort())
   const mac=await crypto.subtle.sign('HMAC', signer.key,encode(json))
   const uid=code(mac), sig=hex(mac)
@@ -121,7 +123,8 @@ function csv(v) {
 
 export async function pack(rows,read) {
   const parts=[], directory=[], lines=[]
-  const table=[['文件名',...names.slice(0,8),'拍摄时间','拍摄人','设备型号','做法','缺陷','全景或特写','点位序号','防伪码','序号','内容摘要','备注'].join(',')]
+  const columns=rows.some(r=>!r.source) ? {...labels,...legacyLabels} : labels
+  const table=[['文件名',...Object.values(columns),'拍摄时间','设备型号','做法','缺陷','全景或特写','点位序号','防伪码','序号','内容摘要','备注'].join(',')]
   let offset=0
   function add(path,body,bytes) {
     const name=encode(path)
@@ -140,7 +143,7 @@ export async function pack(rows,read) {
     add(path,image,bytes)
     const {id,selected, ...fields}=row
     lines.push(JSON.stringify({...fields,file:path}))
-    table.push([row.file,...keys.slice(0,8).map(k=>row[k]),row.taken_at,row.shooter,row.device,row.quality,
+    table.push([row.file,...Object.keys(columns).map(k=>row[k]),row.taken_at,row.device,row.quality,
       row.defect,shotName(row.shot),row.point,row.uid,row.sn,row.digest.slice(0,16),row.note].map(csv).join(','))
   }
   for (const [name,body] of Object.entries({

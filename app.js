@@ -1,5 +1,7 @@
 import {measure,problems,summary,jpeg} from './quality.js'
-import {keys,names,shotName,stamp,pack} from './files.js'
+import {batchTitle,batchDetail} from './batch.js'
+import {openBatch,readBatch} from './voice.js'
+import {shotName,stamp,pack} from './files.js'
 import {init,read,write,reserve} from './storage.js'
 
 const $=id=>document.getElementById(id)
@@ -51,7 +53,7 @@ for (const dialog of document.querySelectorAll('dialog')) {
   dialog.addEventListener('cancel',event=>{ if (running) event.preventDefault() })
 }
 function render() {
-  $('project').textContent=state.batch ? [state.batch.project,state.batch.building,state.batch.floor,state.batch.axis].join(' · ') : '请先填写本批信息'
+  $('project').textContent=state.batch?.source ? batchTitle(state.batch) : '请先填写本批信息'
   $('point').textContent='第 '+sequence(state.point)+' 处 · '+shotName(state.shot)
   $('tag').textContent=state.label
   $('tag').classList.toggle('bad',state.label==='缺陷')
@@ -66,29 +68,14 @@ async function update(next) {
 for (const shot of ['wide','close']) $(shot).onclick=()=>work(()=>update({...state,shot}))
 $('tag').onclick=()=>work(()=>update({...state,label:state.label==='合格'?'缺陷':'合格'}))
 
-const defaults=['','','','','外墙','地上结构','剪力墙','封堵完成','']
-const examples=['项目名称','如 3#','如 12F','如 A-B 轴','','','','','姓名']
-const fields=keys.map((key,i)=>{
-  const label=document.createElement('label')
-  label.textContent=names[i]
-  const input=document.createElement('input')
-  input.required=true
-  input.maxLength=80
-  input.placeholder=examples[i]
-  input.name=key
-  label.append(input)
-  $('fields').append(label)
-  return input
-})
 function edit() {
-  fields.forEach((input,i)=>input.value=state.batch?.[keys[i]]??defaults[i])
-  $('batch').showModal()
+  openBatch(state.batch)
 }
 $('edit').onclick=edit
 $('form').onsubmit=event=>{
   event.preventDefault()
-  const batch=Object.fromEntries(fields.map(field=>[field.name,field.value.trim()]))
-  if (Object.values(batch).some(v=>!v)) return toast('请填写全部九项信息')
+  const batch=readBatch()
+  if (!batch) return
   work(async()=>{
     if (JSON.stringify(batch)!==JSON.stringify(state.batch)) await update({...state,batch,point:1,shot:'wide'})
     $('batch').close()
@@ -174,7 +161,7 @@ function now() {
 async function save(photo,thumb,metrics,time) {
   const {batch,shot,label,point}=state
   const seq=await reserve(1)
-  const tag=[batch.part,batch.building,batch.floor,batch.axis].join('_').replace(/[^\p{L}\p{N}_.-]/gu,'_').slice(0,48)
+  const tag=[batch.project||batch.source,batch.part,batch.structure].filter(Boolean).join('_').replace(/[^\p{L}\p{N}_.-]/gu,'_').slice(0,48)
   const file=[tag,sequence(point),shot,String(seq).padStart(6,'0')].join('_')+'.jpg'
   const info={...batch,id:seq,seq,file,point,shot,label,metrics,taken_at:time,device:'Web '+navigator.platform,
     note:'',defect:'',selected:true,superseded:[]}
@@ -223,12 +210,12 @@ async function processPhoto(input) {
 }
 
 $('shoot').onclick=()=>{
-  if (!state.batch) return edit()
+  if (!state.batch?.source) return edit()
   if (!stream) return $('camera').click()
   if (!video.videoWidth) return toast('请等待相机就绪')
   work(async()=>processPhoto(await jpeg(video,video.videoWidth,video.videoHeight)),'正在检查照片…')
 }
-$('import').onclick=()=>state.batch?$('album').click():edit()
+$('import').onclick=()=>state.batch?.source?$('album').click():edit()
 for (const id of ['camera','album']) $(id).onchange=event=>{
   const file=event.target.files[0]
   event.target.value=''
@@ -260,7 +247,7 @@ async function gallery() {
     urls.push(url)
     image.src=url
     const meta=document.createElement('small')
-    meta.textContent=row.project+' · '+row.building+' · '+row.floor
+    meta.textContent=batchTitle(row)
     button.append(image,sequence(row.point)+' '+shotName(row.shot)+' · '+row.label,meta)
     button.onclick=()=>work(()=>detail(row))
     const label=document.createElement('label')
@@ -298,8 +285,7 @@ async function detail(row) {
   const blob=await read('photos',row.id)
   current=new File([blob],row.file,{type:'image/jpeg'})
   $('large').src=URL.createObjectURL(current)
-  $('info').textContent=[row.project+' · '+row.building+' · '+row.floor+' · '+row.axis,
-    row.part+' · '+row.stage+' · '+row.shooter,row.taken_at+' · '+row.label,summary(row.metrics),row.uid].join('\n')
+  $('info').textContent=[batchDetail(row),row.taken_at+' · '+row.label,summary(row.metrics),row.uid].join('\n')
   $('note').value=row.note
   $('saveNote').onclick=()=>work(async()=>{
     await patch([row],{note:$('note').value.trim()})
