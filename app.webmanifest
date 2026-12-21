@@ -1,0 +1,14 @@
+{
+  "name": "螺杆洞拍摄",
+  "short_name": "螺杆洞拍摄",
+  "lang": "zh-CN",
+  "display": "standalone",
+  "start_url": "./",
+  "scope": "./",
+  "theme_color": "#101416",
+  "background_color": "#101416",
+  "icons": [
+    {"src":"icon.png","sizes":"192x192","type":"image/png"},
+    {"src":"large.png","sizes":"512x512","type":"image/png"}
+  ]
+}
