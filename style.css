@@ -111,10 +111,10 @@ dialog img { width:100%; max-height:42vh; object-fit:contain; margin-top:10px; b
 .identity { display:grid; grid-template-columns:1fr 1.12fr; gap:12px }
 .identity>div { min-width:0 }
 #fields #remember { margin:-7px 0 1px }
-#form .combo input { padding-right:76px }
-#form .combo .expand { right:45px; width:32px; padding:0; color:var(--muted); background:none }
-.expand[aria-expanded=true] svg { transform:rotate(180deg) }
-.choices { margin:6px 1px 0; max-height:min(160px,34dvh); overflow:auto; border-radius:12px; background:var(--panel); overscroll-behavior:contain }
+#form .combo input { padding-right:106px }
+#form .combo .expand { right:45px; width:58px; padding:0; color:var(--accent); background:none; font-size:.8rem }
+
+.choices { margin:6px 1px 0; max-height:min(128px,30dvh); overflow:auto; border-radius:12px; background:var(--panel); overscroll-behavior:contain }
 .choices [role=option] { display:flex; min-height:44px; padding:9px 12px; gap:8px; align-items:center; justify-content:space-between; cursor:pointer; overflow-wrap:anywhere; border-bottom:1px solid #ffffff0d }
 .choices [role=option]:is(:hover,[aria-selected=true]) { background:#ffffff0f }
 .choices [role=option].highlight { outline:2px solid var(--accent); outline-offset:-2px }
@@ -130,3 +130,12 @@ dialog img { width:100%; max-height:42vh; object-fit:contain; margin-top:10px; b
 #speechConfig .primary { width:100% }
 #settingsError { color:#ffada5 }
 #batch[open] { margin-top:min(3dvh,12px); margin-bottom:auto }
+.quickChoices { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:5px; margin-top:7px }
+.quickChoices button { height:37px; min-height:37px; border-radius:9px; padding:0 3px; gap:1px; flex-direction:column; color:#d4dee4; background:#283035; min-width:0; font-size:clamp(11px,3.25vw,13px); line-height:1.15 }
+.quickChoices strong { font-weight:500; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.quickChoices span { font-size:10px; font-weight:600 }
+.quickChoices .frequent { color:#ffda7b; background:#403621 }
+.quickChoices .recent { color:#86e3d3; background:#193c3b }
+#fields .quickChoices [aria-pressed=true] { box-shadow:inset 0 0 0 1.5px currentColor; color:#ffdb7a; background:#3c3424 }
+#fields .quickChoices .recent[aria-pressed=true] { color:#86e3d3; background:#193c3b }
+@media(max-width:340px) { .quickChoices { gap:4px } .quickChoices button { font-size:10px } }

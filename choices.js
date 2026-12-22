@@ -1,4 +1,4 @@
-import {rankOptions} from './history.js'
+import {rankOptions,quickChoices} from './history.js'
 
 export function combo(input) {
   const entry=input.parentElement
@@ -8,13 +8,45 @@ export function combo(input) {
   list.hidden=true
   list.setAttribute('role','listbox')
   list.setAttribute('aria-labelledby',input.labels[0].id=input.id+'Label')
-  entry.after(list)
+  const chips=document.createElement('div')
+  chips.className='quickChoices'
+  chips.setAttribute('role','group')
+  chips.setAttribute('aria-label',input.labels[0].textContent+'快捷标签')
+  entry.after(chips,list)
+  function mark() {
+    for(const chip of chips.children) chip.setAttribute('aria-pressed',chip.value===input.value.trim())
+  }
+  function draw(history) {
+    chips.replaceChildren(...quickChoices(history,input.name).map(({value,kind})=>{
+      const chip=document.createElement('button')
+      chip.type='button'
+      chip.value=value
+      chip.className=kind
+      chip.title=value
+      if(kind!=='common') {
+        const tag=document.createElement('span')
+        tag.textContent=kind==='frequent'?'★ 常用':'◷ 最近'
+        chip.append(tag)
+      }
+      const name=document.createElement('strong')
+      name.textContent=value
+      chip.append(name)
+      chip.onclick=()=>{if(!input.readOnly) choose(value)}
+      return chip
+    }))
+    mark()
+  }
+  input.addEventListener('change',mark)
+  input.addEventListener('input',mark)
   const toggle=document.createElement('button')
   toggle.type='button'
   toggle.className='expand'
-  toggle.tabIndex=-1
-  toggle.setAttribute('aria-label','展开'+input.labels[0].textContent+'选项')
-  toggle.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>'
+  function disclosure(open) {
+    const action=open?'收起':'更多'
+    toggle.textContent=action+(open?' ⌃':' ⌄')
+    toggle.setAttribute('aria-label',action+input.labels[0].textContent+'选项')
+  }
+  disclosure(false)
   entry.append(toggle)
   input.setAttribute('role','combobox')
   input.setAttribute('aria-autocomplete','list')
@@ -25,6 +57,7 @@ export function combo(input) {
   let options=[],index=-1,shown=[]
   function close() {
     list.hidden=true
+    disclosure(false)
     index=-1
     input.removeAttribute('aria-activedescendant')
     for (const el of [input,toggle]) el.setAttribute('aria-expanded','false')
@@ -55,27 +88,32 @@ export function combo(input) {
       return row
     }))
     for (const el of [input,toggle]) el.setAttribute('aria-expanded','true')
+    disclosure(true)
     list.hidden=false
     list.scrollTop=0
-    entry.parentElement.scrollIntoView({block:'nearest'})
+    const area=entry.parentElement
+    if(area.offsetHeight+30<input.closest('dialog').clientHeight) area.scrollIntoView({block:'nearest'})
+    else entry.scrollIntoView({block:'start'})
   }
-  input.onfocus=()=>show()
-  input.onclick=()=>{if(list.hidden) show()}
-  input.oninput=e=>{if(!e.isComposing) show(input.value.trim())}
-  input.oncompositionend=()=>show(input.value.trim())
+  let collapsed=false
+  input.onfocus=()=>{collapsed=false;show()}
+  input.onclick=()=>{if(list.hidden && !collapsed) show()}
+  input.oninput=e=>{if(!e.isComposing && !collapsed) show(input.value.trim())}
+  input.oncompositionend=()=>!collapsed && show(input.value.trim())
   for (const el of [toggle,list]) el.onmousedown=e=>e.preventDefault()
   toggle.onclick=()=>{
-    if (!list.hidden) return close()
+    if (!list.hidden) {collapsed=true; close(); return}
+    collapsed=false
     input.focus()
     show()
   }
   let beganInside=false
-  const inside=target=>entry.contains(target)||list.contains(target)
+  const inside=target=>entry.contains(target)||chips.contains(target)||list.contains(target)
   document.addEventListener('pointerdown',e=>{beganInside=inside(e.target)})
   document.addEventListener('click',e=>{if(!beganInside && !inside(e.target)) close()})
   document.addEventListener('focusin',e=>{if(e.target.matches('input,textarea')&&!entry.contains(e.target)&&!list.contains(e.target)) close()})
   input.onkeydown=e=>{
-    if (e.isComposing) return
+    if (e.isComposing || input.readOnly) return
     if (e.key==='ArrowDown'||e.key==='ArrowUp') {
       e.preventDefault()
       if (list.hidden) show()
@@ -89,10 +127,10 @@ export function combo(input) {
     } else if (!list.hidden && ['Escape','Enter'].includes(e.key)) {
       e.preventDefault()
       if (index>=0 && e.key==='Enter') choose(shown[index].value)
-      else close()
+      else {collapsed=true;close()}
     } else if (e.key==='Tab') close()
   }
-  return history=>{ close(); options=rankOptions(history,input.name) }
+  return history=>{ close(); collapsed=false; options=rankOptions(history,input.name); draw(history) }
 }
 
 function fitKeyboard() {

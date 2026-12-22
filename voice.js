@@ -57,7 +57,7 @@ function fill(values,single=false) {
     if (value===undefined && (single || !(key in applied))) continue
     const next=value??before[key]
     if (key==='source') setSource(next)
-    else inputs[key].value=next
+    else { inputs[key].value=next; inputs[key].dispatchEvent(new Event('change')) }
     if (!single) applied[key]=next
     if (value!==undefined) filled.push(labels[key])
   }
@@ -80,6 +80,7 @@ function showRecording(button,recording) {
   $('saveBatch').disabled=recording
   for (const other of microphones) other.disabled=recording && other!==button
   $('fields').querySelectorAll('input,textarea').forEach(field=>field.readOnly=recording)
+  $('fields').querySelectorAll('.quickChoices button,.expand').forEach(button=>button.disabled=recording)
   spoken.readOnly=recording
   $('showText').disabled=recording
 }

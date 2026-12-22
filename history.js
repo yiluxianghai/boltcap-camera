@@ -1,7 +1,7 @@
 // Shared by JavaScriptCore and the web app. Each list is stored newest first.
 const commonChoices = {
   part: ['地下室','屋面','外墙','室内','地下','卫生间','地下车库','阳台','厨房','屋面女儿墙','电梯井','地下室顶板','地下室底板','施工缝','管根','后浇带','门窗洞口'],
-  structure: ['剪力墙','框架结构','钢筋混凝土结构','框架剪力墙结构','砖混结构','砌体结构','钢结构','混凝土墙','楼板','底板','顶板','梁','柱','挡土墙','筏板基础']
+  structure: ['剪力墙','框架结构','钢结构','砖混结构','砌体结构','混凝土墙','楼板','底板','顶板','挡土墙','钢筋混凝土结构','框架剪力墙结构','梁','柱','筏板基础']
 }
 function historyRows(history,key) {
   const list = history?.[key]
@@ -34,4 +34,18 @@ function rankOptions(history,key) {
   return Array.from(choices,([value,badge])=>({value,badge}))
 }
 
-export {recordUse,rankOptions}
+// Two rows of five. Leave older custom values in the full list so the
+// construction shortcuts are always available, even with a long history.
+function quickChoices(history,key) {
+  const ranked=rankOptions(history,key)
+  const pinned=ranked.filter(r=>r.badge.startsWith('最常用')||r.badge==='最近使用')
+  const used=new Set(pinned.map(r=>r.value))
+  const result=pinned.map((r,i)=>({value:r.value,kind:i?'recent':'frequent'}))
+  for (const value of commonChoices[key]) {
+    if (!used.has(value) && value.length<=4) result.push({value,kind:'common'})
+    if (result.length===10) break
+  }
+  return result
+}
+
+export {recordUse,rankOptions,quickChoices}

@@ -1,4 +1,4 @@
-const version='boltcap-v4'
+const version='boltcap-v5'
 const assets=['./','./style.css','./app.js','./batch.js','./voice.js','./choices.js','./history.js','./speech.js','./asr.js','./quality.js','./files.js','./storage.js','./app.webmanifest','./icon.png','./large.png']
 const speechCache='zipformer-zh-14m-ort-1.22.0'
 const modelPaths=new Set(['ort.wasm.min.mjs','ort-wasm-simd-threaded.mjs','ort-wasm-simd-threaded.wasm','encoder.onnx','decoder.onnx','joiner.onnx','tokens.txt'].map(name=>new URL('./asr/'+name,self.registration.scope).href))
