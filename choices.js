@@ -1,4 +1,4 @@
-import {rankOptions,quickChoices} from './history.js'
+import {extraChoices,quickChoices} from './history.js'
 
 export function combo(input) {
   const entry=input.parentElement
@@ -130,7 +130,7 @@ export function combo(input) {
       else {collapsed=true;close()}
     } else if (e.key==='Tab') close()
   }
-  return history=>{ close(); collapsed=false; options=rankOptions(history,input.name); draw(history) }
+  return history=>{ close(); collapsed=false; options=extraChoices(history,input.name); draw(history) }
 }
 
 function fitKeyboard() {

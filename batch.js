@@ -1,6 +1,6 @@
 export const labels = {
   source:'来源', uploader:'上传人',
-  part:'照片部位', structure:'结构类型', description:'问题描述'
+  part:'拍摄部位', structure:'结构类型', description:'问题描述'
 }
 export const keys = Object.keys(labels)
 
@@ -50,7 +50,7 @@ const normalize = text => trim(text).replace(/[ \t\u3000]+/gu,'')
   .replace(/防水曾|防水成(?=起鼓|开裂|破损)/gu,'防水层').replace(/防水卷才/gu,'防水卷材')
   .replace(/(?:深水|肾水|慎水)(?=现象|问题|[。；，,]|$)/gu,'渗水')
   .replace(/(防水层|卷材)起古/gu,'$1起鼓')
-  .replace(/(?:，|,)?(?:更正一下|更正为|改为|改成)(?=来源|上传人|照片部位|部位|结构类型|问题描述)/gu,'，')
+  .replace(/(?:，|,)?(?:更正一下|更正为|改为|改成)(?=来源|上传人|拍摄部位|照片部位|部位|结构类型|问题描述)/gu,'，')
 function takeSource(s, result) {
   const m = s.match(sourceToken)
   if (!m) return s

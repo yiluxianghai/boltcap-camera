@@ -1,5 +1,5 @@
 import {measure,problems,summary,jpeg} from './quality.js'
-import {batchTitle,batchDetail} from './batch.js'
+import {batchTitle,batchDetail,keys} from './batch.js'
 import {recordUse} from './history.js'
 import {openBatch,readBatch} from './voice.js'
 import {shotName,stamp,pack} from './files.js'
@@ -54,7 +54,7 @@ for (const dialog of document.querySelectorAll('dialog')) {
   dialog.addEventListener('cancel',event=>{ if (running) event.preventDefault() })
 }
 function render() {
-  $('project').textContent=state.batch?.source ? batchTitle(state.batch) : '请先填写本批信息'
+  $('project').textContent=batchReady() ? batchTitle(state.batch) : '请先填写本批信息'
   $('point').textContent='第 '+sequence(state.point)+' 处 · '+shotName(state.shot)
   $('tag').textContent=state.label
   $('tag').classList.toggle('bad',state.label==='缺陷')
@@ -69,6 +69,7 @@ async function update(next) {
 for (const shot of ['wide','close']) $(shot).onclick=()=>work(()=>update({...state,shot}))
 $('tag').onclick=()=>work(()=>update({...state,label:state.label==='合格'?'缺陷':'合格'}))
 
+const batchReady=()=>keys.every(key=>state.batch?.[key]?.trim())
 function edit() {
   openBatch(state.batch,state.history)
 }
@@ -212,12 +213,12 @@ async function processPhoto(input) {
 }
 
 $('shoot').onclick=()=>{
-  if (!state.batch?.source) return edit()
+  if (!batchReady()) return edit()
   if (!stream) return $('camera').click()
   if (!video.videoWidth) return toast('请等待相机就绪')
   work(async()=>processPhoto(await jpeg(video,video.videoWidth,video.videoHeight)),'正在检查照片…')
 }
-$('import').onclick=()=>state.batch?.source?$('album').click():edit()
+$('import').onclick=()=>batchReady()?$('album').click():edit()
 for (const id of ['camera','album']) $(id).onchange=event=>{
   const file=event.target.files[0]
   event.target.value=''

@@ -42,7 +42,7 @@
 <input id="camera" type="file" accept="image/*" capture="environment" hidden>
 <input id="album" type="file" accept="image/*" hidden>
 <dialog id="batch">
-<form id="form">
+<form id="form" novalidate>
 <div class="bar"><h2>本批信息</h2><button type="button" id="settings">语音设置</button><button type="button" data-dismiss>取消</button></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-3 0h6"/></symbol></svg>
 <div id="speech">
@@ -63,10 +63,10 @@
       <div class="entry"><input id="uploader" name="uploader" required maxlength="100" placeholder="姓名"><button type="button" data-voice="uploader" aria-label="口述上传人"></button></div>
     </div>
   </div>
-  <small id="remember">来源和上传人保存后沿用，点按可改</small>
+  <small id="remember">五项均必填 · 来源和上传人保存后沿用，点按可改</small>
   <div>
-    <label for="part">照片部位 <small>选填</small></label>
-    <div class="entry combo"><input id="part" name="part" maxlength="100" autocomplete="off" placeholder="选择或输入部位"><button type="button" data-voice="part" aria-label="口述照片部位"></button></div>
+    <label for="part">拍摄部位</label>
+    <div class="entry combo"><input id="part" name="part" required maxlength="100" autocomplete="off" placeholder="选择或输入部位"><button type="button" data-voice="part" aria-label="口述拍摄部位"></button></div>
   </div>
   <div>
     <label for="structure">结构类型</label>

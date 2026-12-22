@@ -8,7 +8,7 @@ const spoken=$('spoken')
 const inputs=form.elements
 const microphones=[...form.querySelectorAll('[data-voice]')]
 const Speech=window.SpeechRecognition || window.webkitSpeechRecognition
-let source='项目'
+let source=''
 let active=null
 
 function status(message='') {
@@ -214,7 +214,7 @@ export function openBatch(batch,history) {
   before={}; applied={}
   updateVoice()
 
-  setSource(batch?.source || '项目')
+  setSource(['项目','网络'].includes(batch?.source)?batch.source:'')
   for (const key of keys) {
     if (key!=='source') inputs[key].value=batch?.[key] ?? (key==='uploader'?batch?.shooter:'') ?? ''
   }
@@ -229,6 +229,11 @@ export function openBatch(batch,history) {
 
 export function readBatch() {
   if (active) return
+  if (!['项目','网络'].includes(source)) {
+    status('请选择来源')
+    $('sourceOptions').querySelector('button').focus()
+    return
+  }
   const batch={source}
   for (const key of keys) {
     if (key==='source') continue

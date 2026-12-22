@@ -48,4 +48,9 @@ function quickChoices(history,key) {
   return result
 }
 
-export {recordUse,rankOptions,quickChoices}
+function extraChoices(history,key) {
+  const shortcuts=new Set(quickChoices(history,key).map(row=>row.value))
+  return rankOptions(history,key).filter(row=>!shortcuts.has(row.value))
+}
+
+export {recordUse,extraChoices,quickChoices}
