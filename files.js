@@ -4,7 +4,7 @@ const encode = text => utf8.encode(text)
 const hex = buffer => Array.from(new Uint8Array(buffer), b=>b.toString(16).padStart(2,'0')).join('')
 const hash = async bytes => hex(await crypto.subtle.digest('SHA-256',bytes))
 const legacyKeys = ['project','building','floor','axis','part','category','structure','stage','shooter']
-const legacyLabels = {building:'楼栋',floor:'楼层',axis:'轴线',category:'项目类别',stage:'施工阶段',shooter:'拍摄人'}
+const legacyLabels = {project:'项目名称',building:'楼栋',floor:'楼层',axis:'轴线',category:'项目类别',stage:'施工阶段',shooter:'拍摄人'}
 export const shotName = mode => mode==='wide' ? '全景' : '特写'
 
 function imageParts(data) {
@@ -123,7 +123,7 @@ function csv(v) {
 
 export async function pack(rows,read) {
   const parts=[], directory=[], lines=[]
-  const columns=rows.some(r=>!r.source) ? {...labels,...legacyLabels} : labels
+  const columns=rows.some(r=>!r.source) ? {...labels,...legacyLabels} : rows.some(r=>r.project) ? {...labels,project:'项目名称'} : labels
   const table=[['文件名',...Object.values(columns),'拍摄时间','设备型号','做法','缺陷','全景或特写','点位序号','防伪码','序号','内容摘要','备注'].join(',')]
   let offset=0
   function add(path,body,bytes) {

@@ -1,5 +1,6 @@
 import {measure,problems,summary,jpeg} from './quality.js'
 import {batchTitle,batchDetail} from './batch.js'
+import {recordUse} from './history.js'
 import {openBatch,readBatch} from './voice.js'
 import {shotName,stamp,pack} from './files.js'
 import {init,read,write,reserve} from './storage.js'
@@ -69,7 +70,7 @@ for (const shot of ['wide','close']) $(shot).onclick=()=>work(()=>update({...sta
 $('tag').onclick=()=>work(()=>update({...state,label:state.label==='合格'?'缺陷':'合格'}))
 
 function edit() {
-  openBatch(state.batch)
+  openBatch(state.batch,state.history)
 }
 $('edit').onclick=edit
 $('form').onsubmit=event=>{
@@ -77,7 +78,8 @@ $('form').onsubmit=event=>{
   const batch=readBatch()
   if (!batch) return
   work(async()=>{
-    if (JSON.stringify(batch)!==JSON.stringify(state.batch)) await update({...state,batch,point:1,shot:'wide'})
+    const reset=JSON.stringify(batch)!==JSON.stringify(state.batch) ? {point:1,shot:'wide'} : {}
+    await update({...state,...reset,batch,history:recordUse(state.history,batch)})
     $('batch').close()
     toast('本批信息已保存，可以拍摄')
   })
@@ -161,7 +163,7 @@ function now() {
 async function save(photo,thumb,metrics,time) {
   const {batch,shot,label,point}=state
   const seq=await reserve(1)
-  const tag=[batch.project||batch.source,batch.part,batch.structure].filter(Boolean).join('_').replace(/[^\p{L}\p{N}_.-]/gu,'_').slice(0,48)
+  const tag=[batch.source,batch.part,batch.structure].filter(Boolean).join('_').replace(/[^\p{L}\p{N}_.-]/gu,'_').slice(0,48)
   const file=[tag,sequence(point),shot,String(seq).padStart(6,'0')].join('_')+'.jpg'
   const info={...batch,id:seq,seq,file,point,shot,label,metrics,taken_at:time,device:'Web '+navigator.platform,
     note:'',defect:'',selected:true,superseded:[]}
@@ -385,6 +387,10 @@ work(async()=>{
   try {
     signer=await init()
     state=(await read('settings','state'))||state
+    if (state.batch?.source) {
+      delete state.batch.project
+      state.history ??= recordUse({},state.batch)
+    }
     rows=(await read('rows')).reverse()
     render()
   } catch {

@@ -41,7 +41,7 @@ video { position:absolute; width:100%; height:100%; background:black; object-fit
 #values:empty { display:none; }
 #values { font-variant-numeric:tabular-nums; color:#d3dbe1; }
 .mode { align-self:center; padding:3px; gap:0; margin:16px auto 12px; border-radius:26px; background:#252b2f; }
-.mode button { background:transparent; min-width:88px; min-height:38px; color:#c8d0d4; border-radius:22px; }
+.mode button { background:transparent; min-width:88px; min-height:44px; color:#c8d0d4; border-radius:22px; }
 .mode [aria-pressed=true] { background:var(--accent); color:#171a1b; font-weight:650; }
 .controls { padding:0 8%; }
 .controls button { flex-direction:column; background:none; font-size:.88rem; padding:0; width:84px; height:72px; }
@@ -70,21 +70,16 @@ input:focus,textarea:focus { outline:2px solid var(--accent); }
 #form button[data-voice]:not(#dictate) { width:44px; padding:0; background:transparent; color:var(--accent); }
 #form [data-voice][aria-pressed=true] { background:#492b29!important; color:#ffada5!important; }
 #form button[aria-pressed=true] svg { fill:currentColor; stroke:none; }
-#speech,.sourceLine,#sourceOptions,#parts { display:flex; align-items:center; gap:7px; }
+#speech,#sourceOptions { display:flex; align-items:center; gap:7px; }
 #speech #dictate { flex:1; color:var(--accent); background:#393325; padding:0 6px; }
 #showText { background:transparent; padding:0 3px; color:#d5dde2; font-size:.88rem; }
 #batch p,#voiceState { font-size:.86rem; line-height:1.5; margin:7px 0; }
 #voiceState { color:var(--accent); }
-#sourceOptions { flex:1; margin-left:10px; }
-#sourceOptions button,#parts button { flex:1; border-radius:9px; padding:0 4px; font-size:.92rem; min-height:38px; }
+#sourceOptions { margin-top:5px; gap:4px; }
+#sourceOptions button { flex:1; border-radius:9px; padding:0 4px; font-size:.92rem; min-height:44px; }
 #fields [aria-pressed=true] { background:var(--accent); color:#171a1b; }
-#parts { margin:6px 0; }
+
 #saveBatch { width:100%; margin-top:12px; }
-@media(min-width:370px) {
-  #fields { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  #fields>div { grid-column:1/-1; }
-  #fields #projectLine:not([hidden]),#fields #projectLine:not([hidden])+div { grid-column:auto; }
-}
 dialog img { width:100%; max-height:42vh; object-fit:contain; margin-top:10px; border-radius:8px; }
 .actions { margin-top:16px; gap:7px; }
 .actions>* { flex:1; padding:0 6px; }
@@ -110,3 +105,28 @@ dialog img { width:100%; max-height:42vh; object-fit:contain; margin-top:10px; b
   #shoot { grid-column:1/3; grid-row:1; } .controls button { height:56px; }
   footer { margin:5px 0; } #live { top:54px; }
 }
+#batch .bar { gap:6px }
+#settings { margin-left:auto; background:none; color:var(--accent); padding-inline:6px }
+#fields { grid-template-columns:minmax(0,1fr) }
+.identity { display:grid; grid-template-columns:1fr 1.12fr; gap:12px }
+.identity>div { min-width:0 }
+#fields #remember { margin:-7px 0 1px }
+#form .combo input { padding-right:76px }
+#form .combo .expand { right:45px; width:32px; padding:0; color:var(--muted); background:none }
+.expand[aria-expanded=true] svg { transform:rotate(180deg) }
+.choices { margin:6px 1px 0; max-height:min(160px,34dvh); overflow:auto; border-radius:12px; background:var(--panel); overscroll-behavior:contain }
+.choices [role=option] { display:flex; min-height:44px; padding:9px 12px; gap:8px; align-items:center; justify-content:space-between; cursor:pointer; overflow-wrap:anywhere; border-bottom:1px solid #ffffff0d }
+.choices [role=option]:is(:hover,[aria-selected=true]) { background:#ffffff0f }
+.choices [role=option].highlight { outline:2px solid var(--accent); outline-offset:-2px }
+#fields .choices small { white-space:nowrap; color:var(--accent); font-size:.76rem }
+#batch :is(input,textarea) { scroll-margin-block:32px }
+#batch[open],#voiceSettings[open] { max-height:min(94dvh,var(--visible,94dvh)); margin-block:auto; bottom:var(--covered,0px); overflow:auto }
+@media(max-width:360px){ #batch { padding:10px } .identity { gap:7px } #batch h2 { font-size:1.08rem } }
+#speechConfig label { display:block; margin:12px 0 }
+#speechConfig select { display:block; width:100%; background:#0f1417; color:white; font:inherit; border:1px solid #ffffff23; border-radius:10px; padding:10px; margin-top:5px }
+#speechConfig summary,#receiver,#getKey { color:var(--accent) }
+#speechConfig details { background:#ffffff06; padding:12px; border-radius:12px }
+#speechConfig details p { margin-bottom:0 }
+#speechConfig .primary { width:100% }
+#settingsError { color:#ffada5 }
+#batch[open] { margin-top:min(3dvh,12px); margin-bottom:auto }

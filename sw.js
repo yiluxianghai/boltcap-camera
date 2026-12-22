@@ -1,5 +1,7 @@
-const version='boltcap-v3'
-const assets=['./','./style.css','./app.js','./batch.js','./voice.js','./quality.js','./files.js','./storage.js','./app.webmanifest','./icon.png','./large.png']
+const version='boltcap-v4'
+const assets=['./','./style.css','./app.js','./batch.js','./voice.js','./choices.js','./history.js','./speech.js','./asr.js','./quality.js','./files.js','./storage.js','./app.webmanifest','./icon.png','./large.png']
+const speechCache='zipformer-zh-14m-ort-1.22.0'
+const modelPaths=new Set(['ort.wasm.min.mjs','ort-wasm-simd-threaded.mjs','ort-wasm-simd-threaded.wasm','encoder.onnx','decoder.onnx','joiner.onnx','tokens.txt'].map(name=>new URL('./asr/'+name,self.registration.scope).href))
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const cache=await caches.open(version)
   await Promise.all(assets.map(async path=>{
@@ -25,6 +27,19 @@ self.addEventListener('activate',event=>event.waitUntil((async()=>{
 self.addEventListener('fetch',event=>{
   const url=new URL(event.request.url)
   if (url.origin!==location.origin || event.request.method!=='GET' || url.search) return
+  if (modelPaths.has(url.href)) {
+    event.respondWith((async()=>{
+      const cache=await caches.open(speechCache)
+      const cached=await cache.match(event.request)
+      if(cached) return cached
+      const response=await fetch(event.request)
+      if(response.ok && !response.headers.get('Content-Type')?.includes('text/html')) {
+        await cache.put(event.request,response.clone()).catch(()=>{})
+      }
+      return response
+    })())
+    return
+  }
   if (!assets.some(path=>new URL(path,self.registration.scope).href===url.href)) return
   event.respondWith(caches.open(version).then(async cache=>(await cache.match(event.request)) || fetch(event.request)))
 })

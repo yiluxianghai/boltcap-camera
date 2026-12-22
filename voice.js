@@ -1,3 +1,5 @@
+import {combo} from './choices.js'
+import {openSettings,profile,record} from './speech.js'
 import {keys, labels, parseSpeech, singleField} from './batch.js'
 
 const $=id=>document.getElementById(id)
@@ -22,44 +24,45 @@ function showText(show) {
 
 function setSource(value) {
   source=value
-  $('projectLine').hidden=value==='网络'
-  inputs.project.disabled=value==='网络'
   for (const option of document.querySelectorAll('[data-source]')) {
     option.setAttribute('aria-pressed',option.dataset.source===value)
   }
 }
 
-function syncParts() {
-  for (const option of $('parts').children) {
-    option.setAttribute('aria-pressed',option.textContent===inputs.part.value.trim())
-  }
-}
+const populate=[combo(inputs.part),combo(inputs.structure)]
+const pinned=new Set()
+let before={},applied={}
 for (const option of document.querySelectorAll('[data-source]')) {
-  option.onclick=()=>setSource(option.dataset.source)
+  option.onclick=()=>{ pinned.add('source'); setSource(option.dataset.source) }
 }
-for (const option of $('parts').children) {
-  option.onclick=()=>{
-    inputs.part.value=inputs.part.value===option.textContent ? '' : option.textContent
-    syncParts()
-  }
+inputs.uploader.oninput=()=>pinned.add('uploader')
+function updateVoice(){
+  const {name}=profile()
+  $('dictate').querySelector('span').textContent=name+' · 开始口述'
 }
-inputs.part.oninput=syncParts
+$('settings').onclick=()=>openSettings(updateVoice)
 $('showText').onclick=()=>{
   showText(spoken.hidden)
   if (!spoken.hidden) spoken.focus()
 }
 
-function fill(values) {
-  if (values.source) setSource(values.source)
+function fill(values,single=false) {
   const filled=[]
   for (const key of keys) {
-    if (values[key]===undefined || (key==='project' && source==='网络')) continue
-    if (key!=='source') inputs[key].value=values[key]
-    filled.push(labels[key])
+    const value=values[key]
+    if (!single && pinned.has(key)) continue
+    const current=key==='source'?source:inputs[key].value
+    if (!single && key in before && current!==(applied[key]??before[key])) continue
+    if (!single) before[key]??=current
+    if (value===undefined && (single || !(key in applied))) continue
+    const next=value??before[key]
+    if (key==='source') setSource(next)
+    else inputs[key].value=next
+    if (!single) applied[key]=next
+    if (value!==undefined) filled.push(labels[key])
   }
-  syncParts()
-  if (!filled.length) return status('请先说字段名，如“上传人张三，部位屋面”。')
-  status('已填入'+(filled.length>2 ? filled.length+' 项' : filled.join('、'))+'，请核对。')
+  if (!filled.length) return status('未更新字段，请核对原文。来源和上传人保存后可直接点按修改。')
+  status('已填入'+filled.join('、')+'，请核对。')
 }
 spoken.oninput=event=>{
   if (!event.isComposing && !active) fill(parseSpeech(spoken.value))
@@ -72,6 +75,8 @@ function showRecording(button,recording) {
   svg.innerHTML=recording ? '<rect x="5" y="5" width="14" height="14" rx="2"/>' : '<use href="#mic"/>'
   button.setAttribute('aria-label',recording ? '结束口述' : button.dataset.voice==='all' ? '整段口述，自动填写' : '口述'+labels[button.dataset.voice])
   if (button.id==='dictate') button.querySelector('span').textContent=recording ? '结束口述' : '整段口述，自动填写'
+  if (!recording) updateVoice()
+  $('settings').disabled=recording
   $('saveBatch').disabled=recording
   for (const other of microphones) other.disabled=recording && other!==button
   $('fields').querySelectorAll('input,textarea').forEach(field=>field.readOnly=recording)
@@ -102,10 +107,14 @@ function finish(session,reason='') {
   if (!text) return keyboard(key,reason || '未识别到语音')
   if (key==='all') {
     spoken.value=text
-    fill(parseSpeech(text))
+    fill(session.values || parseSpeech(text))
+    if(session.notice) status(session.notice)
   } else {
     const value=singleField(key,text)
-    if (value) fill({[key]:value})
+    if (value) {
+      if(key==='uploader') pinned.add(key)
+      fill({[key]:value},true)
+    }
     else status(key==='source' ? '请说“项目”或“网络”。' : '未识别到内容，请重试。')
   }
 }
@@ -118,18 +127,35 @@ function stop(session) {
 }
 
 function dictate(button) {
+  if (active?.audio) return active.audio.finish()
   if (active) return stop(active)
   const key=button.dataset.voice
-  if (!Speech) return keyboard(key,'当前浏览器不支持直接识别')
+  if (profile().id==='system' && !Speech) return keyboard(key,'当前浏览器不支持直接识别')
   const session={button,key,text:''}
   active=session
   showRecording(button,true)
   if (key==='all') {
     showText(true)
+    before={}; applied={}
     spoken.value=''
   }
   status('正在启动麦克风…')
   try {
+    if (profile().id!=='system') {
+      session.audio=record(profile(), {
+        status,button,
+        done(result) {
+          Object.assign(session,result)
+          finish(session)
+        },
+        fail(reason) {
+          if (active!==session) return
+          cancel()
+          status(reason)
+        }
+      })
+      return
+    }
     const recognizer=new Speech()
     session.recognizer=recognizer
     recognizer.lang='zh-CN'
@@ -173,18 +199,25 @@ function cancel() {
   active=null
   clearTimeout(session.timeout)
   showRecording(session.button,false)
+  session.audio?.cancel()
   session.recognizer?.abort()
   status()
 }
 $('batch').addEventListener('close',cancel)
 document.addEventListener('visibilitychange',()=>{ if (document.hidden) cancel() })
 
-export function openBatch(batch) {
+export function openBatch(batch,history) {
+  pinned.clear()
+  if(batch?.source) pinned.add('source')
+  if(batch?.uploader||batch?.shooter) pinned.add('uploader')
+  before={}; applied={}
+  updateVoice()
+
   setSource(batch?.source || '项目')
   for (const key of keys) {
     if (key!=='source') inputs[key].value=batch?.[key] ?? (key==='uploader'?batch?.shooter:'') ?? ''
   }
-  syncParts()
+  for(const reset of populate) reset(history)
   $('resetHint').hidden=!batch
   showText(false)
   spoken.value=''
