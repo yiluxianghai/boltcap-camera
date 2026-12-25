@@ -1,4 +1,4 @@
-import {labels,keys} from './batch.js'
+import {labels,keys} from './batch.js?v=2.6.13'
 const utf8 = new TextEncoder()
 const encode = text => utf8.encode(text)
 const hex = buffer => Array.from(new Uint8Array(buffer), b=>b.toString(16).padStart(2,'0')).join('')

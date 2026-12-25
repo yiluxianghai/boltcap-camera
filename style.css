@@ -36,7 +36,7 @@ video { position:absolute; width:100%; height:100%; background:black; object-fit
 #start { padding:0 20px; min-height:48px; font-size:1rem; }
 #live { position:absolute; top:65px; left:16px; right:16px; justify-content:flex-start; }
 #live button { font-size:.86rem; padding:6px 12px; min-height:36px; white-space:nowrap; }
-#zoom { width:35%; accent-color:var(--accent); }
+#zoom { flex:1; min-width:50px; accent-color:var(--accent); }
 #meter { width:100%; position:absolute; bottom:0; padding:25px 5px 17px; background:linear-gradient(transparent,#030709c9); gap:4px; pointer-events:none; }
 #values:empty { display:none; }
 #values { font-variant-numeric:tabular-nums; color:#d3dbe1; }
@@ -110,11 +110,10 @@ dialog img { width:100%; max-height:42vh; object-fit:contain; margin-top:10px; b
 #fields { grid-template-columns:minmax(0,1fr) }
 .identity { display:grid; grid-template-columns:1fr 1.12fr; gap:12px }
 .identity>div { min-width:0 }
-#fields #remember { margin:-7px 0 1px }
-#form .combo input { padding-right:106px }
-#form .combo .expand { right:45px; width:58px; padding:0; color:var(--accent); background:none; font-size:.8rem }
+#form .combo input { padding-right:124px }
+#form .combo .expand { right:45px; width:76px; padding:0; color:var(--accent); background:none; font-size:.8rem }
 
-.choices { margin:6px 1px 0; max-height:min(128px,30dvh); overflow:auto; border-radius:12px; background:var(--panel); overscroll-behavior:contain }
+.choices { margin:6px 1px 0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); border-radius:12px; background:var(--panel); overscroll-behavior:contain }
 .choices [role=option] { display:flex; min-height:44px; padding:9px 12px; gap:8px; align-items:center; justify-content:space-between; cursor:pointer; overflow-wrap:anywhere; border-bottom:1px solid #ffffff0d }
 .choices [role=option]:is(:hover,[aria-selected=true]) { background:#ffffff0f }
 .choices [role=option].highlight { outline:2px solid var(--accent); outline-offset:-2px }
@@ -139,3 +138,33 @@ dialog img { width:100%; max-height:42vh; object-fit:contain; margin-top:10px; b
 #fields .quickChoices [aria-pressed=true] { box-shadow:inset 0 0 0 1.5px currentColor; color:#ffdb7a; background:#3c3424 }
 #fields .quickChoices .recent[aria-pressed=true] { color:#86e3d3; background:#193c3b }
 @media(max-width:340px) { .quickChoices { gap:4px } .quickChoices button { font-size:10px } }
+#tools { display:flex; gap:4px; margin:5px 0 }
+#tools button { flex:1; padding:0; font-size:clamp(.8rem,3.5vw,.92rem); background:none; color:#becbd1; min-height:42px }
+#tools #insert,.expand[aria-expanded=true] { color:#87e6d2; background:#183b38 }
+#batch textarea { resize:none; overflow:auto; max-height:clamp(176px,48dvh,390px); min-height:54px }
+#batch #description { min-height:66px }
+#fields label::after,#sourceTitle::after { content:' *'; color:#ffcf49; font-size:.78rem }
+#sourceOptions button[data-voice] { flex:0 0 32px!important; width:32px!important }
+#form .expand { white-space:nowrap }
+#fields .choices [role=option] { border:1px solid #ffffff0b; font-size:.9rem; padding:8px; gap:3px }
+#fields .choices [aria-selected=true] { color:var(--accent) }
+#resolve { display:flex; gap:5px; align-items:center; flex-wrap:wrap; color:var(--accent); font-size:.87rem; margin-top:6px }
+#resolve button { font-size:.86rem; padding:0 10px; min-height:40px }
+#voiceState { position:sticky; top:0; z-index:1; background:#181e21 }
+#viewport { position:absolute; inset:0; overflow:hidden; margin:auto; background:#000; touch-action:none }
+#viewport video { inset:0 }
+#point { font-variant-numeric:tabular-nums; white-space:nowrap }
+@media (max-width:360px) {
+  .top { left:8px; right:8px }
+  .top>* { padding:8px 10px; font-size:.83rem }
+  #sourceOptions button { padding:0; font-size:.85rem }
+}
+@media (max-width:19rem) { .choices { grid-template-columns:1fr } }
+#offlineOptions { margin-top:12px; padding:14px; border-radius:14px; background:#101619 }
+#offlineOptions>div { display:flex; align-items:center; justify-content:space-between; gap:8px; border-top:1px solid #ffffff1f; padding-top:10px }
+#offlineOptions p { margin:4px 0 10px; font-size:.85rem }
+#downloadLong { color:#87e6d2; background:#183b38; font-size:.85rem }
+#offlineOptions #useLong { display:flex; gap:6px; align-items:center; font-size:.9rem }
+#enhanced { accent-color:var(--accent); width:18px; height:18px }
+
+body>#toast { bottom:calc(205px + env(safe-area-inset-bottom)); padding:11px; font-size:.88rem }

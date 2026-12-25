@@ -1,4 +1,5 @@
 // API keys live only in this page. No setting or recording is attached to a photo.
+import {downloaded,download,removeLong} from './long.js?v=2.6.13'
 const $=id=>document.getElementById(id)
 const providers=[
   {id:'system',name:'系统听写'},
@@ -11,7 +12,49 @@ const providers=[
   {id:'custom',name:'自定义 API'}
 ]
 const provider=$('provider'), endpoint=$('endpoint'), model=$('model'), key=$('apiKey')
-let selected=providers[0], refresh
+let selected=providers[0], refresh, transfer, ready=false
+try {
+  const saved=localStorage.getItem('boltcap-offline')
+  if(saved) selected={...providers.find(p=>p.id==='offline'),enhance:saved==='auto'}
+} catch {}
+const longButton=$('downloadLong')
+async function longState() {
+  ready=await downloaded().catch(()=>false)
+  $('useLong').hidden=!ready
+  $('importModel').hidden=ready
+  longButton.textContent=ready?'移除模型':'下载 243 MB'
+  $('longState').textContent=ready?'已下载 · 可离线对照两份转写':'从 Hugging Face 下载，建议使用 Wi-Fi。也可导入 Paraformer 中文版 2023-09-14 的 model.int8.onnx。'
+}
+longButton.onclick=()=>manageModel()
+$('importModel').onclick=()=>$('modelFile').click()
+$('modelFile').onchange=e=>{
+  const file=e.target.files[0]
+  e.target.value=''
+  if(file) manageModel(file)
+}
+async function manageModel(file){
+  $('settingsError').textContent=''
+  $('importModel').hidden=true
+  if (transfer) return transfer.abort()
+  const controller=new AbortController()
+  transfer=controller
+  try {
+    if(ready) {
+      await removeLong()
+      $('enhanced').checked=false
+    } else {
+      longButton.textContent=file?'取消导入':'取消下载'
+      $('longState').textContent='正在准备下载…'
+      await download(controller.signal,n=>$('longState').textContent=(file?'正在导入':'正在下载')+'长句模型 · '+n+'%',file)
+      $('enhanced').checked=true
+    }
+  } catch(error) {
+    if(!controller.signal.aborted) $('settingsError').textContent=error.name==='QuotaExceededError'?'本机空间不足':file?'请确认导入的是指定版本的完整模型':'下载未完成，可联网重试或导入本机模型'
+  } finally {
+    transfer=null
+    await longState()
+  }
+}
 export const profile=()=>selected
 for(const entry of providers) provider.add(new Option(entry.name,entry.id))
 
@@ -34,6 +77,8 @@ function resolve() {
 function configure() {
   const custom=provider.value==='custom'
   const cloud=!['system','offline'].includes(provider.value)
+  $('offlineOptions').hidden=provider.value!=='offline'
+  if(provider.value==='offline' && !transfer) longState()
   $('customFields').hidden=!custom
   endpoint.disabled=model.disabled=!custom
   $('keyLine').hidden=!cloud
@@ -47,12 +92,13 @@ function configure() {
   $('help').textContent=cloud ?
     (custom?'接口地址必填，从服务商 API 文档复制 HTTPS Base URL。按域名自动识别，未识别时请从模型列表复制模型 ID，接口须兼容音频转写。\n':'')+
     '密钥必填，请到服务商控制台的 API Keys 页面创建，刷新后需重填。核对接收地址，再点“结束并发送”。仅发送本次录音，DeepSeek 还会整理转写文字。照片和历史不会发送。服务商可能收费，浏览器跨域限制也可能阻止调用。'
-    : provider.value==='offline'?'首次使用按需下载约 36 MB 中文模型和运行组件。缓存完成后可离线口述，录音留在本机。建议先连 Wi-Fi。':'由浏览器提供中文听写，可能使用系统联网服务。也可以点“听写文本”直接输入。'
+    : provider.value==='offline'?'防水轻量可独立使用。启用长句增强后，长录音优先用 Paraformer，结果不同时可点“对照转写”。':'由浏览器提供中文听写，可能使用系统联网服务。也可以点“查看原文”直接输入。'
 }
 provider.onchange=endpoint.oninput=()=>{ key.value=''; configure() }
 model.oninput=configure
 export function openSettings(onchange) {
   refresh=onchange
+  $('enhanced').checked=selected.enhance!==false
   provider.value=selected.id
   endpoint.value=selected.id==='custom'?selected.url:''
   model.value=selected.id==='custom'?selected.model:''
@@ -60,14 +106,19 @@ export function openSettings(onchange) {
   configure()
   $('voiceSettings').showModal()
 }
-$('voiceSettings').onclose=()=>{ key.value='' }
+$('voiceSettings').onclose=()=>{ transfer?.abort(); key.value='' }
 $('speechConfig').onsubmit=e=>{
   e.preventDefault()
   try {
+    if(transfer) throw Error('请等待下载完成或取消下载')
     const config=resolve()
     if (config.url && !config.model) throw Error('自定义服务须填写模型 ID')
     if (config.url && !/^[!-~]+$/.test(key.value.trim())) throw Error('请填写有效的 API 密钥')
-    selected=config.url?{...config,key:key.value.trim()}:config
+    selected=config.url?{...config,key:key.value.trim()}:{...config,enhance:$('enhanced').checked}
+    try {
+      if(selected.id==='offline') localStorage.setItem('boltcap-offline',selected.enhance?'auto':'light')
+      else localStorage.removeItem('boltcap-offline')
+    } catch {}
     $('voiceSettings').close()
     refresh()
   } catch(error) { $('settingsError').textContent=error.message }
@@ -194,17 +245,17 @@ export function record(config,{status,button,done,fail}) {
         clearTimeout(timer)
         if(!controller.signal.aborted) done(result)
       } else {
-        status('正在加载离线中文，首次使用需下载约 36 MB…')
-        worker=new Worker('./asr.js',{type:'module'})
+        status('正在加载离线中文…')
+        worker=new Worker('./asr.js?v=2.6.13',{type:'module'})
         worker.onerror=()=>error(Error('无法加载离线中文，请联网重试或选择系统听写'))
         worker.onmessage=({data})=>{
           if(data.status) return status(data.status)
           if (data.error) return error(Error(data.error))
           worker.terminate()
           clearTimeout(timer)
-          done({text:data.text})
+          done({text:data.text,alternate:data.alternate})
         }
-        worker.postMessage(samples,[samples.buffer])
+        worker.postMessage({samples,enhance:config.enhance},[samples.buffer])
       }
     } catch(e){error(e)}
   }
@@ -222,8 +273,8 @@ export function record(config,{status,button,done,fail}) {
     node.connect(ctx.destination)
     const action=config.url?'结束并发送':'结束口述'
     if(caption) caption.textContent=action
-    status(config.name+' · 正在录音，请再点一次麦克风'+action+'。取消本批可放弃录音。')
-    timer=setTimeout(()=>error(Error('已达 60 秒，录音已放弃，请分段口述。')),60000)
+    status(config.url?'结束后发送录音至 '+config.name:'正在录音…')
+    timer=setTimeout(()=>config.url?error(Error('已达 60 秒，录音已放弃，请分段口述。')):finish(),60000)
   }
   start().catch(error)
   return {finish,cancel}

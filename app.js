@@ -1,15 +1,17 @@
-import {measure,problems,summary,jpeg} from './quality.js'
-import {batchTitle,batchDetail,keys} from './batch.js'
-import {recordUse} from './history.js'
-import {openBatch,readBatch} from './voice.js'
-import {shotName,stamp,pack} from './files.js'
-import {init,read,write,reserve} from './storage.js'
+import {measure,problems,summary,jpeg} from './quality.js?v=2.6.13'
+import {lens} from './lens.js?v=2.6.13'
+import {defaultLabel,batchTitle,batchDetail,keys} from './batch.js?v=2.6.13'
+import {recordUse} from './history.js?v=2.6.13'
+import {openBatch,readBatch} from './voice.js?v=2.6.13'
+import {shotName,stamp,pack} from './files.js?v=2.6.13'
+import {init,read,write,reserve} from './storage.js?v=2.6.13'
 
 const $=id=>document.getElementById(id)
 const video=document.querySelector('video')
 let state={point:1,shot:'wide',label:'合格'}, rows=[], signer
 let stream, timer, toastTimer, current, download
-let requesting=false
+let requesting=false, fallback=false
+const optics=lens(video,$('zoom'),()=>{render();meter()})
 const urls=[]
 const selected=()=>rows.filter(r=>r.selected)
 const mb=n=>(n/1048576).toFixed(1)+' MB'
@@ -55,7 +57,7 @@ for (const dialog of document.querySelectorAll('dialog')) {
 }
 function render() {
   $('project').textContent=batchReady() ? batchTitle(state.batch) : '请先填写本批信息'
-  $('point').textContent='第 '+sequence(state.point)+' 处 · '+shotName(state.shot)
+  $('point').textContent='第 '+sequence(state.point)+' 处 · '+shotName(state.shot)+optics.label
   $('tag').textContent=state.label
   $('tag').classList.toggle('bad',state.label==='缺陷')
   $('total').textContent='暂存 '+rows.length
@@ -63,7 +65,9 @@ function render() {
 }
 async function update(next) {
   await preferences(next)
+  const changed=state.shot!==next.shot
   state=next
+  if(changed) await optics.preset(state.shot)
   render()
 }
 for (const shot of ['wide','close']) $(shot).onclick=()=>work(()=>update({...state,shot}))
@@ -79,10 +83,9 @@ $('form').onsubmit=event=>{
   const batch=readBatch()
   if (!batch) return
   work(async()=>{
-    const reset=JSON.stringify(batch)!==JSON.stringify(state.batch) ? {point:1,shot:'wide'} : {}
+    const reset=keys.some(k=>batch[k]!==state.batch?.[k]) ? {point:1,shot:'wide',label:defaultLabel(batch.description)} : {}
     await update({...state,...reset,batch,history:recordUse(state.history,batch)})
     $('batch').close()
-    toast('本批信息已保存，可以拍摄')
   })
 }
 
@@ -90,6 +93,8 @@ function stop() {
   clearInterval(timer)
   stream?.getTracks().forEach(t=>t.stop())
   stream=null
+  optics.detach()
+  render()
   video.srcObject=null
   video.hidden=$('live').hidden=true
   $('idle').hidden=false
@@ -105,7 +110,7 @@ function meter() {
   const box=$('finder')
   const scale=Math.min(box.clientWidth/video.videoWidth,box.clientHeight/video.videoHeight)
   $('frame').style.width=scale*Math.min(video.videoWidth,video.videoHeight)*.55+'px'
-  const q=measure(video,true)
+  const q=measure(video,true,optics.scale)
   const issue=problems(q,true)[0]
   $('hint').textContent=issue||'画面达标，可以拍摄'
   $('values').textContent=summary(q)
@@ -113,30 +118,33 @@ function meter() {
 }
 
 async function start() {
-  if (requesting) return
+  if (requesting || stream) return
   requesting=true
   $('start').disabled=true
   try {
-    stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{
+    const camera=await navigator.mediaDevices.getUserMedia({audio:false,video:{
       facingMode:{ideal:'environment'}, width:{ideal:3840},height:{ideal:2880},aspectRatio:{ideal:4/3}
     }})
+    if(document.hidden) { camera.getTracks().forEach(t=>t.stop()); return }
+    stream=camera
     video.srcObject=stream
     video.hidden=false
     await video.play()
+    if(stream!==camera) return
     const track=stream.getVideoTracks()[0]
     track.onended=stop
     const caps=track.getCapabilities?.()||{}
     $('idle').hidden=true
     $('live').hidden=false
     $('torch').hidden=!caps.torch
-    $('zoom').hidden=!caps.zoom
-    if (caps.zoom) {
-      Object.assign($('zoom'),{min:caps.zoom.min,max:Math.min(10,caps.zoom.max),step:caps.zoom.step||.1,value:track.getSettings().zoom||1})
-    }
+    fallback=false
+    await optics.attach(track,state.shot)
+    if(stream!==camera) return
     timer=setInterval(meter,500)
     meter()
   } catch {
     stop()
+    fallback=true
     $('instruction').textContent='实时取景不可用，请按下方快门使用系统相机'
   } finally {
     requesting=false
@@ -144,7 +152,7 @@ async function start() {
   }
 }
 $('start').onclick=start
-$('stop').onclick=stop
+$('stop').onclick=()=>{ stop(); fallback=true; $('instruction').textContent='按快门使用系统相机，倍率由系统控制' }
 window.addEventListener('pagehide',stop)
 document.addEventListener('visibilitychange',()=>{ if (document.hidden) stop() })
 async function adjust(setting) {
@@ -155,7 +163,7 @@ $('torch').onclick=async()=>{
   const torch=$('torch').textContent==='补光'
   if (await adjust({torch})) $('torch').textContent=torch?'关补光':'补光'
 }
-$('zoom').onchange=()=>adjust({zoom:Number($('zoom').value)})
+
 
 function now() {
   const d=new Date()
@@ -178,6 +186,7 @@ async function save(photo,thumb,metrics,time) {
   })
   state=next
   rows.unshift(row)
+  await optics.preset(next.shot)
   render()
   toast('已暂存第 '+point+' 处'+shotName(shot)+' · '+row.uid.slice(-4))
 }
@@ -214,9 +223,9 @@ async function processPhoto(input) {
 
 $('shoot').onclick=()=>{
   if (!batchReady()) return edit()
-  if (!stream) return $('camera').click()
-  if (!video.videoWidth) return toast('请等待相机就绪')
-  work(async()=>processPhoto(await jpeg(video,video.videoWidth,video.videoHeight)),'正在检查照片…')
+  if (!stream) return fallback?$('camera').click():start()
+  if (requesting || optics.busy || video.readyState<2 || !video.videoWidth) return toast('请等待相机就绪')
+  work(async()=>processPhoto(await jpeg(video,Math.round(video.videoWidth/optics.scale),Math.round(video.videoHeight/optics.scale),optics.scale)),'正在检查照片…')
 }
 $('import').onclick=()=>batchReady()?$('album').click():edit()
 for (const id of ['camera','album']) $(id).onchange=event=>{
@@ -374,7 +383,7 @@ $('ready').onclose=()=>{ URL.revokeObjectURL($('download').href); download=null 
 async function offline() {
   const status=$('offline')
   try {
-    await navigator.serviceWorker.register('./sw.js')
+    await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'})
     const registration=await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error('等待离线缓存超时')),30000))])
     if (!registration.active) throw Error()
     status.textContent='离线可用 · 照片仅存本机'
@@ -388,6 +397,7 @@ work(async()=>{
   try {
     signer=await init()
     state=(await read('settings','state'))||state
+    state.label=defaultLabel(state.batch?.description)
     if (state.batch?.source) {
       delete state.batch.project
       state.history ??= recordUse({},state.batch)

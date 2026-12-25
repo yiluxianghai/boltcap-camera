@@ -1,4 +1,4 @@
-import {extraChoices,quickChoices} from './history.js'
+import {extraChoices,quickChoices} from './history.js?v=2.6.13'
 
 export function combo(input) {
   const entry=input.parentElement
@@ -14,22 +14,23 @@ export function combo(input) {
   chips.setAttribute('aria-label',input.labels[0].textContent+'快捷标签')
   entry.after(chips,list)
   function mark() {
-    for(const chip of chips.children) chip.setAttribute('aria-pressed',chip.value===input.value.trim())
+    for(const chip of chips.children) chip.setAttribute('aria-pressed',!!chip.value && chip.value===input.value.trim())
   }
   function draw(history) {
-    chips.replaceChildren(...quickChoices(history,input.name).map(({value,kind})=>{
+    chips.replaceChildren(...quickChoices(history,input.name).map(({value,label,kind})=>{
       const chip=document.createElement('button')
       chip.type='button'
       chip.value=value
       chip.className=kind
       chip.title=value
+      chip.disabled=!value
       if(kind!=='common') {
         const tag=document.createElement('span')
         tag.textContent=kind==='frequent'?'★ 常用':'◷ 最近'
         chip.append(tag)
       }
       const name=document.createElement('strong')
-      name.textContent=value
+      name.textContent=label||value
       chip.append(name)
       chip.onclick=()=>{if(!input.readOnly) choose(value)}
       return chip
@@ -43,13 +44,12 @@ export function combo(input) {
   toggle.className='expand'
   function disclosure(open) {
     const action=open?'收起':'更多'
-    toggle.textContent=action+(open?' ⌃':' ⌄')
-    toggle.setAttribute('aria-label',action+input.labels[0].textContent+'选项')
+    toggle.textContent=open?'收起 ⌃':'更多 '+options.length+' ⌄'
+    toggle.setAttribute('aria-label',action+input.labels[0].textContent+'选项，'+options.length+' 项')
   }
-  disclosure(false)
   entry.append(toggle)
   input.setAttribute('role','combobox')
-  input.setAttribute('aria-autocomplete','list')
+  toggle.setAttribute('aria-haspopup','listbox')
   for (const el of [input,toggle]) {
     el.setAttribute('aria-controls',list.id)
     el.setAttribute('aria-expanded','false')
@@ -64,14 +64,14 @@ export function combo(input) {
   }
   function choose(value) {
     input.value=value
-    input.dispatchEvent(new Event('change',{bubbles:true}))
+    input.dispatchEvent(new Event('input',{bubbles:true}))
     close()
     input.blur()
   }
-  function show(filter='') {
+  function show() {
     if (input.readOnly) return
     close()
-    shown=options.filter(row=>row.value.includes(filter))
+    shown=options
     if (!shown.length) return
     list.replaceChildren(...shown.map(({value,badge},i)=>{
       const row=document.createElement('div')
@@ -95,24 +95,20 @@ export function combo(input) {
     if(area.offsetHeight+30<input.closest('dialog').clientHeight) area.scrollIntoView({block:'nearest'})
     else entry.scrollIntoView({block:'start'})
   }
-  let collapsed=false
-  input.onfocus=()=>{collapsed=false;show()}
-  input.onclick=()=>{if(list.hidden && !collapsed) show()}
-  input.oninput=e=>{if(!e.isComposing && !collapsed) show(input.value.trim())}
-  input.oncompositionend=()=>!collapsed && show(input.value.trim())
-  for (const el of [toggle,list]) el.onmousedown=e=>e.preventDefault()
+  input.onfocus=close
+  input.onclick=close
   toggle.onclick=()=>{
-    if (!list.hidden) {collapsed=true; close(); return}
-    collapsed=false
-    input.focus()
-    show()
+    if (document.activeElement.matches('input,textarea')) document.activeElement.blur()
+    if (list.hidden) show()
+    else close()
   }
-  let beganInside=false
-  const inside=target=>entry.contains(target)||chips.contains(target)||list.contains(target)
-  document.addEventListener('pointerdown',e=>{beganInside=inside(e.target)})
-  document.addEventListener('click',e=>{if(!beganInside && !inside(e.target)) close()})
-  document.addEventListener('focusin',e=>{if(e.target.matches('input,textarea')&&!entry.contains(e.target)&&!list.contains(e.target)) close()})
-  input.onkeydown=e=>{
+  document.addEventListener('click',e=>{
+    if(!entry.contains(e.target) && !list.contains(e.target)) close()
+  })
+  document.addEventListener('focusin',e=>{
+    if(!entry.contains(e.target) && !list.contains(e.target)) close()
+  })
+  toggle.onkeydown=input.onkeydown=e=>{
     if (e.isComposing || input.readOnly) return
     if (e.key==='ArrowDown'||e.key==='ArrowUp') {
       e.preventDefault()
@@ -127,10 +123,10 @@ export function combo(input) {
     } else if (!list.hidden && ['Escape','Enter'].includes(e.key)) {
       e.preventDefault()
       if (index>=0 && e.key==='Enter') choose(shown[index].value)
-      else {collapsed=true;close()}
+      else close()
     } else if (e.key==='Tab') close()
   }
-  return history=>{ close(); collapsed=false; options=extraChoices(history,input.name); draw(history) }
+  return history=>{ options=extraChoices(history,input.name); close(); draw(history) }
 }
 
 function fitKeyboard() {

@@ -1,6 +1,6 @@
-import {combo} from './choices.js'
-import {openSettings,profile,record} from './speech.js'
-import {keys, labels, parseSpeech, singleField} from './batch.js'
+import {combo} from './choices.js?v=2.6.13'
+import {openSettings,profile,record} from './speech.js?v=2.6.13'
+import {keys, labels, parseSpeech, oneField, reviewOptions} from './batch.js?v=2.6.13'
 
 const $=id=>document.getElementById(id)
 const form=$('form')
@@ -18,7 +18,9 @@ function status(message='') {
 
 function showText(show) {
   spoken.hidden=!show
-  $('showText').textContent=show ? '收起文本' : '听写文本'
+  $('showText').textContent=show ? '收起原文' : '查看原文'
+  $('compare').hidden=!alternate
+  if (show) grow(spoken)
   $('showText').setAttribute('aria-expanded',show)
 }
 
@@ -31,43 +33,120 @@ function setSource(value) {
 
 const populate=[combo(inputs.part),combo(inputs.structure)]
 const pinned=new Set()
-let before={},applied={}
-for (const option of document.querySelectorAll('[data-source]')) {
-  option.onclick=()=>{ pinned.add('source'); setSource(option.dataset.source) }
+let undo, feedback, alternate=''
+const get=key=>key==='source'?source:inputs[key].value
+function grow(field) {
+  if(field.hidden || !$('batch').open) return
+  const top=$('batch').scrollTop
+  field.style.height='auto'
+  field.style.height=(field.scrollHeight+2)+'px'
+  $('batch').scrollTop=top
 }
-inputs.uploader.oninput=()=>pinned.add('uploader')
+function resize() { grow(spoken); grow(inputs.description) }
+window.addEventListener('resize',resize)
+window.visualViewport?.addEventListener('resize',resize)
+function revised(key) {
+  if (key) pinned.add(key)
+  undo=null
+  $('clearDraft').textContent='清空内容'
+  clearTimeout(feedback)
+  $('insert').textContent='自动录入'
+  status()
+}
+function review() {
+  const field=inputs.description, box=$('resolve')
+  const hit=reviewOptions(field.value)
+  box.hidden=!hit
+  box.replaceChildren()
+  if (!hit) return
+  const title=document.createElement('span')
+  title.textContent='核对「'+hit.text+'」'
+  box.append(title)
+  for(const value of hit.choices) {
+    const button=document.createElement('button')
+    button.type='button'
+    button.textContent=value
+    button.onclick=()=>{
+      field.setRangeText(value,hit.start,hit.start+hit.text.length,'end')
+      field.dispatchEvent(new Event('input',{bubbles:true}))
+    }
+    box.append(button)
+  }
+}
+function set(key,value) {
+  if (key==='source') return setSource(value)
+  const field=inputs[key]
+  field.value=value
+  field.dispatchEvent(new Event('change'))
+  if (key==='description') { grow(field); review() }
+}
+for (const option of document.querySelectorAll('[data-source]')) {
+  option.onclick=()=>{ revised('source'); setSource(option.dataset.source) }
+}
+$('fields').addEventListener('input',event=>{
+  revised(event.target.name)
+  if (event.target===inputs.description) { grow(event.target); review() }
+})
+spoken.oninput=()=>{ revised(); grow(spoken) }
 function updateVoice(){
-  const {name}=profile()
-  $('dictate').querySelector('span').textContent=name+' · 开始口述'
+  $('dictate').querySelector('span').textContent=profile().name+' · 开始口述'
 }
 $('settings').onclick=()=>openSettings(updateVoice)
-$('showText').onclick=()=>{
-  showText(spoken.hidden)
-  if (!spoken.hidden) spoken.focus()
+$('showText').onclick=()=>showText(spoken.hidden)
+$('compare').onclick=()=>{
+  revised()
+  const text=spoken.value
+  spoken.value=alternate
+  alternate=text
+  showText(true)
+}
+$('clearDraft').onclick=()=>{
+  document.activeElement.blur()
+  const old=undo
+  revised()
+  if (!old) {
+    undo={text:spoken.value,alternate,show:!spoken.hidden,pinned:[...pinned],values:keys.map(get)}
+    $('clearDraft').textContent='撤销清空'
+  }
+  pinned.clear()
+  old?.pinned.forEach(key=>pinned.add(key))
+  keys.forEach((key,i)=>set(key,old?.values[i]||''))
+  spoken.value=old?.text||''
+  alternate=old?.alternate||''
+  showText(!!old?.show)
 }
 
-function fill(values,single=false) {
-  const filled=[]
-  for (const key of keys) {
-    const value=values[key]
-    if (!single && pinned.has(key)) continue
-    const current=key==='source'?source:inputs[key].value
-    if (!single && key in before && current!==(applied[key]??before[key])) continue
-    if (!single) before[key]??=current
-    if (value===undefined && (single || !(key in applied))) continue
-    const next=value??before[key]
-    if (key==='source') setSource(next)
-    else { inputs[key].value=next; inputs[key].dispatchEvent(new Event('change')) }
-    if (!single) applied[key]=next
-    if (value!==undefined) filled.push(labels[key])
+function fill(text,manual=false,cloud={}) {
+  if (!text.trim()) {
+    showText(true)
+    spoken.focus()
+    return status('请先输入或粘贴原文')
   }
-  if (!filled.length) return status('未更新字段，请核对原文。来源和上传人保存后可直接点按修改。')
-  status('已填入'+filled.join('、')+'，请核对。')
+  if(text.length>5000) return status('请分段录入，每段不超过 5000 字')
+  const values=parseSpeech(text)
+  let found=false, changed=false
+  for (const key of keys) {
+    const usable=s=>typeof s==='string' && s.trim() && (key==='source'?['项目','网络'].includes(s):s.trim().length<=inputs[key].maxLength)
+    const value=usable(values[key])?values[key]:cloud[key]
+    if (!usable(value)) continue
+    found=true
+    const old=get(key).trim()
+    if (value.trim()===old || (!manual && old && pinned.has(key))) continue
+    set(key,value.trim())
+    changed=true
+  }
+  if (!found) return status('未识别到可填写的内容，请补充字段名')
+  if (manual) {
+    $('insert').textContent=changed?'已录入':'已核对'
+    feedback=setTimeout(()=>$('insert').textContent='自动录入',1500)
+  }
 }
-spoken.oninput=event=>{
-  if (!event.isComposing && !active) fill(parseSpeech(spoken.value))
+$('insert').onclick=()=>{
+  if(active) return
+  document.activeElement.blur()
+  revised()
+  fill(spoken.value,true)
 }
-spoken.oncompositionend=()=>fill(parseSpeech(spoken.value))
 
 function showRecording(button,recording) {
   button.setAttribute('aria-pressed',recording)
@@ -76,13 +155,17 @@ function showRecording(button,recording) {
   button.setAttribute('aria-label',recording ? '结束口述' : button.dataset.voice==='all' ? '整段口述，自动填写' : '口述'+labels[button.dataset.voice])
   if (button.id==='dictate') button.querySelector('span').textContent=recording ? '结束口述' : '整段口述，自动填写'
   if (!recording) updateVoice()
+  $('dictate').setAttribute('aria-label',recording?'结束口述':'整段口述，自动填写')
   $('settings').disabled=recording
   $('saveBatch').disabled=recording
-  for (const other of microphones) other.disabled=recording && other!==button
-  $('fields').querySelectorAll('input,textarea').forEach(field=>field.readOnly=recording)
-  $('fields').querySelectorAll('.quickChoices button,.expand').forEach(button=>button.disabled=recording)
+  for (const other of microphones) other.disabled=recording && other!==button && other.id!=='dictate'
+  if(recording && button.id!=='dictate') $('dictate').querySelector('span').textContent=profile().url?'结束并发送':'结束口述'
+  for(const field of $('fields').querySelectorAll('input,textarea')) field.readOnly=recording
+  for(const el of $('fields').querySelectorAll('[data-source],.quickChoices,.expand,.choices,#resolve')) el.inert=recording
+  $('tools').inert=recording
   spoken.readOnly=recording
-  $('showText').disabled=recording
+  $('cancelVoice').hidden=!recording
+  if(!recording) status()
 }
 
 function keyboard(key,reason) {
@@ -108,13 +191,18 @@ function finish(session,reason='') {
   if (!text) return keyboard(key,reason || '未识别到语音')
   if (key==='all') {
     spoken.value=text
-    fill(session.values || parseSpeech(text))
+    revised()
+    alternate=session.alternate||''
+    showText(true)
+    fill(text,false,session.values)
     if(session.notice) status(session.notice)
+    $('batch').scrollTop=0
   } else {
-    const value=singleField(key,text)
+    const value=oneField(text,key)
     if (value) {
-      if(key==='uploader') pinned.add(key)
-      fill({[key]:value},true)
+      if(key!=='source' && value.length>inputs[key].maxLength) return status('内容过长，请分段口述')
+      revised(key)
+      set(key,value)
     }
     else status(key==='source' ? '请说“项目”或“网络”。' : '未识别到内容，请重试。')
   }
@@ -135,11 +223,7 @@ function dictate(button) {
   const session={button,key,text:''}
   active=session
   showRecording(button,true)
-  if (key==='all') {
-    showText(true)
-    before={}; applied={}
-    spoken.value=''
-  }
+  document.activeElement.blur()
   status('正在启动麦克风…')
   try {
     if (profile().id!=='system') {
@@ -160,17 +244,16 @@ function dictate(button) {
     const recognizer=new Speech()
     session.recognizer=recognizer
     recognizer.lang='zh-CN'
-    recognizer.interimResults=true
+    recognizer.interimResults=false
     recognizer.continuous=key==='all'
     recognizer.onstart=()=>{
       if (active!==session) return
-      status(key==='all' ? '正在听，请按示例说完后点“结束口述”。' : '正在听，请说'+labels[key]+'…')
+      status(key==='all' ? '正在听…' : '正在听，请说'+labels[key]+'…')
     }
     recognizer.onresult=event=>{
       if (active!==session) return
       session.text=Array.from(event.results,r=>r[0].transcript).join('').trim()
-      if (key==='all') spoken.value=session.text
-      else status('正在听 · '+session.text)
+      status('正在听…')
       clearTimeout(session.timeout)
       session.timeout=setTimeout(()=>stop(session),key==='all'?3200:1700)
     }
@@ -204,6 +287,7 @@ function cancel() {
   session.recognizer?.abort()
   status()
 }
+$('cancelVoice').onclick=cancel
 $('batch').addEventListener('close',cancel)
 document.addEventListener('visibilitychange',()=>{ if (document.hidden) cancel() })
 
@@ -211,7 +295,8 @@ export function openBatch(batch,history) {
   pinned.clear()
   if(batch?.source) pinned.add('source')
   if(batch?.uploader||batch?.shooter) pinned.add('uploader')
-  before={}; applied={}
+  revised()
+  alternate=''
   updateVoice()
 
   setSource(['项目','网络'].includes(batch?.source)?batch.source:'')
@@ -219,11 +304,12 @@ export function openBatch(batch,history) {
     if (key!=='source') inputs[key].value=batch?.[key] ?? (key==='uploader'?batch?.shooter:'') ?? ''
   }
   for(const reset of populate) reset(history)
-  $('resetHint').hidden=!batch
+  review()
   showText(false)
   spoken.value=''
   status()
   $('batch').showModal()
+  resize()
   $('batch').scrollTop=0
 }
 
@@ -245,6 +331,12 @@ export function readBatch() {
       return
     }
     batch[key]=value
+  }
+  if (batch.description.includes('待核对')) {
+    inputs.description.focus()
+    $('resolve').scrollIntoView({block:'nearest'})
+    status('请先核对问题描述')
+    return
   }
   return batch
 }

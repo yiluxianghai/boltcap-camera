@@ -60,7 +60,7 @@ function takeSource(s, result) {
 function issue(s) {
   return trim(s).replace(/^(?:发现了?|出现了?|存在着?|发生了?|有了?|可见|的)(?=.+)/u,'')
 }
-function parseSpeech(transcript) {
+function parseBatchFields(transcript) {
   const text = normalize(transcript)
   const result = {}
   const markers = []
@@ -137,9 +137,148 @@ function parseSpeech(transcript) {
   return result
 }
 
-export {parseSpeech}
-export function singleField(key,text) {
-  const value=normalize(text)
-  const first=value.matchAll(marker).next().value
-  return first?.index===0 && markerKeys[first[0]]===key ? clean(value.slice(first[0].length)) : value
+// Appended to the trial's batch.js. Keep the original transcript in the editor.
+// Correct only location-shaped phrases, before the description. A shortened
+// correction inherits the unchanged floor/wing from the immediately prior value.
+function locationEdit(s) {
+  const zone = '(?:地下室|地下车库|地下停车场|地库|屋面|外墙|室内|卫生间|阳台)'
+  const floor = '(?:(?:负|地下)?[零一二三四五六七八九十两0-9]+层)'
+  const side = '(?:[东南西北]{1,2}侧)'
+  const item = '(?:外墙|内墙|侧墙|底板|顶板|楼板|墙面|窗边|女儿墙|天沟)'
+  const room = '(?:'+zone+floor+'?'+side+'?'+item+'?|'+floor+side+'?'+item+'?|'+side+item+'?|'+item+')'
+  const correction = '(?:(?:不对|说错了|部队)[，,。]*(?:更正为|更认为|跟政委|更为|应该是|改成|改称|改为|是)?|更正为|更认为|改成|改为)'
+  const pattern = new RegExp('('+room+')[，,。]*'+correction+'[，,。]*('+room+')','gu')
+  let v = s.replace(/地下[市师](?=[负副富福傅一二三四])/gu,'地下室')
+    .replace(/(地下室|地下车库|地下停车场|地库|部位是|更正为)[负副富福傅附]([一二三四尔])[层城](?=[东西南北]|外墙|顶板|底板|侧墙|结构|[，,。]|$)/gu,
+      (_,p,n)=>p+'负'+(n==='尔'?'二':n)+'层')
+    .replace(/([东南西北]侧)外形[式是](?=钢筋混凝土|混凝土|剪力墙|框架)/gu,'$1外墙，结构类型是')
+    .replace(/(拍摄部位|位置|部位)实(?=地库|地下)/gu,'$1是')
+  for (let pass=0;pass<6;pass++) {
+    const next=v.replace(pattern,(_,prev,updated)=>{
+      if (/^[东西南北]{1,2}侧/u.test(updated)) {
+        const head=prev.match(new RegExp('^('+zone+'?'+floor+'?)'+side+'('+item+'?)$','u'))
+        if (head) return head[1]+updated+(/侧$/u.test(updated)?head[2]:'')
+      }
+      if (/^负/u.test(updated)) {
+        const prior=prev.match(new RegExp('^('+zone+')'+floor+'(.*)$','u'))
+        if(prior) return prior[1]+updated+(/层$/u.test(updated)?prior[2]:'')
+      }
+      return updated
+    })
+    if(next===v) break
+    v=next
+  }
+  return v
+}
+function engineeringText(raw) {
+  const s=trim(raw).replace(/[ \t\u3000]+/gu,'')
+    .replace(/[嗯呃唔]+[，,、…]*/gu,'')
+    .replace(/(?:然后|接着|就是|这个|那个)[，,、…]*(?=照片来源|来源|上传人|拍摄部位|拍摄位置|结构类型|结构形式|问题描述|更正|不对|改成|改为)/gu,'')
+    .replace(/(来源|上传人|拍摄部位|拍摄位置|结构类型|结构形式|问题描述|更正为)[呢啊嘛呀吧]+[，,、…]*/gu,'$1')
+    .replace(/((?:来源|来自)[是为]?)[，,、…]*(?:(?:就是|这个|那个|然后|啊|呢)[，,、…]*){1,8}(?=项目|施工现场|现场|网络|网上)/gu,'$1')
+    .replace(/(地下室?|车库|地库|号楼|栋)[付赴富附副妇复](?=[零〇一二两三四五六七八九十百0-9]+[层曾楼成])/gu,'$1负')
+    .replace(/(负[零〇一二两三四五六七八九十百0-9]+)[曾成](?=[东南西北]|外墙|顶板|底板)/gu,'$1层')
+    .replace(/层的(?=顶板|底板|外墙|侧墙|楼板|屋面)/gu,'层')
+  if(/^(?:[，,。；;、…！!呢呀哦额啊哎诶嗯呃唔欸]|那个|这个|然后|就是)*$/u.test(s)) return ''
+  const split=s.search(/问题描述|问题情况|缺陷描述|问题是|存在问题|描述|问题/u)
+  const prefix=(split<0?s:s.slice(0,split))
+    .replace(/污免(?=防水|卷材|结构|剪力墙|钢筋|[，,])/gu,'屋面')
+    .replace(/(?:嗯+|呃+|那个|这个)(?=拍摄部位|结构类型|问题描述|上传人|照片来源)/gu,'')
+  return locationEdit(prefix
+    .replace(/项(?=项目现场)/gu,'')
+    .replace(/(剪力墙|混凝土墙|框架结构)[数述]?(?=穿墙螺杆洞|螺杆洞封堵)/gu,'$1，问题描述')
+  )+(split<0?'':s.slice(split))
+}
+function engineeringIssue(text) {
+  if(!text) return text
+  return text
+    .replace(/(螺杆洞|螺栓孔|穿墙孔)(?:封土|封图|风土)密实/gu,'$1封堵密实度待核对')
+    .replace(/([米处条片]|明显|出现|发现|可见|存在|局部|有)(的?)私字(?=暂|尚|目|需|沿|[，,。；]|$)/gu,'$1$2【私字待核对】')
+    .replace(/发泡[既计技](?=填充|封堵|注入|不饱满|未填)/gu,'发泡剂')
+    .replace(/止水袋(?=未见|破损|搭接|连接|安装|偏移|断裂|开裂)/gu,'止水带')
+    .replace(/(渗水|漏水|渗漏|起鼓|开裂)的?量处(?=存在|有|出现|发现)/gu,'$1，两处')
+    .replace(/(起鼓|开裂|翘边|漏刷|空鼓|渗水|起泡|渗漏)[，,]?然后(?=局部|目前|暂未|尚未|另外|还有)/gu,'$1，')
+    .replace(/后胶带(?=两侧|附近|周边|渗漏|渗水)/gu,'后浇带')
+    .replace(/封(?:风|堵)封堵/gu,'封堵')
+    .replace(/(防水涂膜|卷材|防水层)开开裂/gu,'$1开裂')
+    .replace(/(开裂|空鼓|破损|起鼓|翘边|脱层)(?:合|核|河|何)(?=脱层|开裂|破损|起鼓|空鼓)/gu,'$1和')
+    .replace(/(开裂|破损|翘边|存在|出现)(?:其鼓|旗鼓|奇鼓)(?=合|和|开裂|破损|现象|[、，]|$)/gu,'$1起鼓')
+    .replace(/起鼓合(?=脱层)/gu,'起鼓和')
+    .replace(/(开裂|起鼓|空鼓|奇|破损)[和合]拖层层?(?=线下|现象|其中|[，,。]|$)/gu,'$1和脱层')
+    .replace(/(开裂|起鼓|脱层)次?线下(?=其中)/gu,'$1现象')
+    .replace(/(明显的?|有明显的?|[一二三四五六七八九十两0-9]处有)水[质字](?=施工缝|后浇带|管根|止水带|局部|其中|附近|建议|[，,。；;]|$)/gu,'$1水渍')
+    .replace(/(施工缝|后浇带|管根|止水带)附附近/gu,'$1附近')
+    .replace(/(附近|周围|两侧|周边)[站在]未(?=发现|见)/gu,'$1暂未')
+    .replace(/(漏水|渗漏|渗水|积水)(?:间疑|见意|见翼|溅意|建议)(?:于|与|女|雨|予)?后(?=进一步|复查|再检查)/gu,'$1建议雨后')
+    .replace(/(渗水|漏水|渗漏)其实(?=[一二三四五六七八九十两0-9]+处)/gu,'$1')
+    .replace(/(封堵不密实|封堵不严|明显水渍)(?=局部)/gu,'$1，')
+    .replace(/(开裂|起鼓|脱层|破损|翘边|空鼓)(?=起鼓|开裂|空鼓|破损|脱层|翘边)/gu,'$1、')
+    .replace(/(现象|开裂|起鼓|脱层|破损|渗漏|渗水|水渍)(?=其中)/gu,'$1，')
+    .replace(/(漏水|渗水|渗漏|水渍|积水)(?=[一二三四五六七八九十两0-9]+处(?:有|存在|疑似|发现|可能|未))/gu,'$1，')
+    .replace(/(水渍|渗水|漏水|渗漏|积水)(?=施工缝|后浇带|管根|止水带|建议)/gu,'$1，')
+}
+function unclearSpeech(raw) {
+  const notes=[]
+  if(/其骨盒|起骨和|待核对/u.test(raw)) notes.push('请核对缺陷词，可在问题描述下方选词。')
+  if (/不密布|安指防水|墙数穿墙/u.test(raw))
+    notes.push('请确认封堵情况和涂膜材料，原文不足以判断是否为聚氨酯。')
+  if (/奇[和合]|裂其[和合]/u.test(raw)) notes.push('请确认是否提到了起鼓。')
+  if (/([一二三四五六七八九两])\1+处|吧处/u.test(raw)) notes.push('处数可能重复或听错，请手动核实。')
+  if (/吴(?:起鼓|漏水|渗水|开裂)|(?:也没|未发现有|未发现|暂未|也没有|疑似)[。！]?$/u.test(raw))
+    notes.push('否定词或句尾可能缺失，请核实后补全。')
+  return notes.join('')
+}
+function speechReview(raw) {
+  const warnings=[]
+  if (/(?:部队|跟政委|更认为|更正为|不对|改为|改成|说错了|[副福傅富]尔?[一二三四]?[城层])/u.test(raw))
+    warnings.push('请核对更正后的楼层和方位')
+  const uncertain=unclearSpeech(raw)
+  if (uncertain) warnings.push(uncertain.replace(/。$/u,''))
+  if (/[一二三四五六七八九十两0-9]处|疑似|暂未|未发现|未见|水[质字]/u.test(raw))
+    warnings.push('请核对数量、疑似和否定表述')
+  return warnings.join('。')
+}
+function parseSpeech(transcript) {
+  const fields=parseBatchFields(engineeringText(transcript))
+  if(fields.description) fields.description=engineeringIssue(fields.description)
+  return fields
+}
+
+// Single-field dictation never overwrites the other four fields.
+function oneField(raw,key) {
+  const s=normalize(engineeringText(raw))
+  const fields=parseSpeech(raw)
+  if(key==='source') return fields.source || (/^(?:来自|来源是?)?(?:网络|网图|网上|互联网)/u.test(s)?'网络':'')
+  if(key==='description') return engineeringIssue(clean(s.replace(/^(?:问题描述|问题是|描述)/u,'')))
+  if(key==='part') return clean(s.replace(/^(?:拍摄部位|照片部位|拍摄位置|部位|位置)/u,''))
+  if(key==='structure') return clean(s.replace(/^(?:结构类型|结构形式|结构)/u,''))
+  if(key==='uploader') return fields.uploader || clean(s.replace(/^(?:我叫|我是|上传人)/u,''))
+  return ''
+}
+function reviewOptions(description) {
+  const cases=[
+    [/【私字待核对】/u,['湿渍','水渍']],
+    [/封堵密实度待核对/u,['封堵密实','封堵不密实']],
+    [/(?:封堵不密布安指|封堵不密实局部安指)(?=防水涂膜)/u,['封堵不密实，局部聚氨酯','封堵不密实，局部']],
+    [/(?:其骨盒|起骨和|奇和)(?=脱层)/u,['起鼓和','空鼓和']],
+    [/(?:污免)(?=卷材|防水)/u,['屋面']],
+    [/吴(?=起鼓|渗水|漏水|开裂)/u,['无','有']],
+    [/([一二三四五六七八九两])\1+处/u,[]],
+    [/吧处/u,['八处']],
+    [/待核对/u,[]]
+  ]
+  for (const [re,choices] of cases) {
+    const hit=description.match(re)
+    if(hit) return {text:hit[0],start:hit.index,choices:choices.length||!hit[1]?choices:[hit[1]+'处']}
+  }
+  return null
+}
+
+export {parseSpeech,oneField,reviewOptions}
+
+// Match each finding in full, so a normal clause cannot hide a defect.
+const passing=/^(?:(?:本次|现场|目前|当前|经检查|经复查|经现场检查|检查结果|检查结论|问题描述|判定|结论)(?:为|是)?[:：]?)?(?:(?:(?:施工|施工质量|工程质量|质量|做法|防水|防水工程|验收|检查|检测|复查|检验|全部|均|完全|一切|情况|状态|表现|外观|结果)){0,3}(?:合格(?:做法|项|品|无问题|无缺陷|无异常)?|正常|良好|完好(?:无损)?|达标|通过|符合(?:设计|质量|验收|施工|防水|技术|相关|国家|行业|规范|标准|及|和){0,6}(?:标准|规范|要求))|(?:暂时|暂|尚|均)?(?:无|没有|未见|未发现|没有发现|未观察到|未出现|不存在|未检出|没发现|没见|没)(?:(?:任何|明显的?|其他|质量|明显质量|施工质量|防水)?(?:异常|问题|缺陷|不良|质量问题|质量缺陷|隐患|渗漏水?|漏水|渗水|水渍|湿渍|裂缝|开裂|脱层|起鼓|空鼓|积水|破损|不合格项|异常情况)(?:现象|情况|问题)?)?|(?:螺杆洞|穿墙螺杆洞|孔洞)?封堵(?:密实|严密|完好|合格)|不渗不漏|不渗漏|不漏水|不渗水|未渗漏|未漏水|未渗水|无异常|无问题合格|无缺陷合格|合格无渗漏|良好无异常|OK|PASS)$/iu
+export function defaultLabel(description='') {
+  const clauses=description.replace(/[\t \u3000]+/gu,'').split(/[，,、。；;！!.\r\n]+|并且|且/u)
+  return clauses.some(c=>c && !passing.test(c))?'缺陷':'合格'
 }

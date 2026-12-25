@@ -24,12 +24,12 @@ function blur(input, output, n, vertical) {
   }
 }
 
-export function measure(source, preview=false) {
+export function measure(source, preview=false, zoom=1) {
   const width = source.videoWidth || source.naturalWidth
   const height = source.videoHeight || source.naturalHeight
   const longSide = Math.max(width,height)
-  const region = Math.min(width,height)*0.55
-  const n = Math.max(4,Math.round(region*(preview ? Math.min(1,960/longSide) : 1600/longSide)))
+  const region = Math.min(width,height)*0.55/zoom
+  const n = Math.max(4,Math.round(region*(preview ? Math.min(1,960*zoom/longSide) : 1600/longSide)))
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = n
   const ctx = canvas.getContext('2d',{willReadFrequently:true})
@@ -65,13 +65,17 @@ export function problems(q, preview=false) {
 
 export const summary = q => '对焦 '+q.focus.toFixed(2)+'　亮度 '+Math.round(q.luma)+'　过曝 '+q.over.toFixed(1)+'%'
 
-export function jpeg(source,width,height) {
+export function jpeg(source,width,height,zoom=1) {
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
   const ctx = canvas.getContext('2d')
   if (!ctx) throw Error('照片过大，请降低相机分辨率后重试')
-  ctx.drawImage(source,0,0,width,height)
+  if (zoom===1) ctx.drawImage(source,0,0,width,height)
+  else {
+    const w=source.videoWidth/zoom, h=source.videoHeight/zoom
+    ctx.drawImage(source,(source.videoWidth-w)/2,(source.videoHeight-h)/2,w,h,0,0,width,height)
+  }
   return new Promise((resolve,reject) => canvas.toBlob(blob => {
     canvas.width = canvas.height = 1
     if (blob) resolve(blob)

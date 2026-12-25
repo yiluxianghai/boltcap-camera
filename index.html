@@ -11,8 +11,8 @@
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="manifest" href="app.webmanifest">
-<link rel="stylesheet" href="style.css">
-<script type="module" src="app.js"></script>
+<link rel="stylesheet" href="style.css?v=2.6.13">
+<script type="module" src="app.js?v=2.6.13"></script>
 </head>
 <body>
 <main>
@@ -21,12 +21,12 @@
 <button id="edit"><svg viewBox="0 0 24 24"><path d="M9 5H5v16h14V5h-4M9 3h6v4H9zM9 12h6m-6 4h4"/></svg>本批信息</button>
 </header>
 <section id="finder">
-<video playsinline muted autoplay hidden></video>
+<div id="viewport"><video playsinline muted autoplay hidden></video></div>
 <div id="frame"><i></i><i></i><i></i><i></i></div>
 <div class="top"><b id="point"></b><button id="tag">合格</button></div>
 <div id="idle">
 <button id="start"><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg>开启实时取景</button>
-<span id="instruction">也可按下方快门调用系统相机</span>
+<span id="instruction">切换全景与特写，双指可微调倍率</span>
 </div>
 <div id="live" hidden><button id="stop">系统相机</button><button id="torch" hidden>补光</button><input id="zoom" type="range" aria-label="变焦" hidden></div>
 <div id="meter"><span id="hint">将洞口对准取景框中心</span><span id="values"></span></div>
@@ -37,7 +37,7 @@
 <button id="shoot" aria-label="拍照"></button>
 <button id="open"><svg viewBox="0 0 24 24"><path d="M3 6h7l2 2h9v12H3zM6 3h5l2 2h5"/></svg><span id="total">暂存 0</span></button>
 </div>
-<footer id="offline">正在检查离线状态…</footer>
+<footer>v2.6.13 · <span id="offline">正在检查离线状态…</span></footer>
 </main>
 <input id="camera" type="file" accept="image/*" capture="environment" hidden>
 <input id="album" type="file" accept="image/*" hidden>
@@ -47,23 +47,27 @@
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-3 0h6"/></symbol></svg>
 <div id="speech">
   <button type="button" id="dictate" data-voice="all"><svg aria-hidden="true"><use href="#mic"/></svg><span>整段口述，自动填写</span></button>
-  <button type="button" id="showText" aria-expanded="false" aria-controls="spoken">听写文本</button>
+  <button type="button" id="cancelVoice" hidden>取消</button>
 </div>
-<p id="example">试着说“我是张三，现场地下室剪力墙有渗水”。</p>
-<textarea hidden id="spoken" rows="3" aria-label="整段口述文本" placeholder="可用键盘听写或粘贴整段文字，自动填到下方"></textarea>
+<div id="tools">
+  <button type="button" id="showText" aria-expanded="false" aria-controls="spoken">查看原文</button>
+  <button type="button" id="compare" hidden>对照转写</button>
+  <button type="button" id="insert" aria-live="polite" title="按当前原文重新填写提到的字段">自动录入</button>
+  <button type="button" id="clearDraft">清空内容</button>
+</div>
+<textarea hidden id="spoken" rows="1" maxlength="5000" aria-label="口述原文" placeholder="口述原文，可编辑或粘贴"></textarea>
 <div id="voiceState" role="status" hidden></div>
 <div id="fields">
   <div class="identity">
     <div><span id="sourceTitle">来源</span>
       <div role="group" aria-labelledby="sourceTitle" id="sourceOptions">
-        <button type="button" data-source="项目">项目</button><button type="button" data-source="网络">网络</button>
+        <button type="button" data-source="项目">项目</button><button type="button" data-source="网络">网络</button><button type="button" data-voice="source" aria-label="口述来源"></button>
       </div>
     </div>
     <div><label for="uploader">上传人</label>
       <div class="entry"><input id="uploader" name="uploader" required maxlength="100" placeholder="姓名"><button type="button" data-voice="uploader" aria-label="口述上传人"></button></div>
     </div>
   </div>
-  <small id="remember">五项均必填 · 来源和上传人保存后沿用，点按可改</small>
   <div>
     <label for="part">拍摄部位</label>
     <div class="entry combo"><input id="part" name="part" required maxlength="100" autocomplete="off" placeholder="选择或输入部位"><button type="button" data-voice="part" aria-label="口述拍摄部位"></button></div>
@@ -75,15 +79,24 @@
   <div>
     <label for="description">问题描述</label>
     <div class="entry"><textarea id="description" name="description" required rows="2" maxlength="1500" placeholder="描述现场情况，无问题可填“无”"></textarea><button type="button" data-voice="description" aria-label="口述问题描述"></button></div>
+    <div id="resolve" hidden></div>
   </div>
 </div>
-<p id="resetHint" hidden>修改已有批次信息后，将从第 1 处重新开始。</p>
 <button class="primary" id="saveBatch">保存本批信息</button>
 </form></dialog>
 <dialog id="voiceSettings">
 <form id="speechConfig" autocomplete="off">
   <div class="bar"><h2>语音设置</h2><button type="button" data-dismiss>取消</button></div>
   <label>识别方式<select id="provider"></select></label>
+  <section id="offlineOptions" hidden>
+    <strong>防水轻量</strong>
+    <p>首次口述下载约 36 MB。录音只在本机处理。</p>
+    <div><strong>长句增强</strong><button type="button" id="downloadLong">下载 243 MB</button></div>
+    <p id="longState" role="status"></p>
+    <button type="button" id="importModel">导入本机模型</button>
+    <input type="file" id="modelFile" hidden>
+    <label id="useLong" hidden><input type="checkbox" id="enhanced"> 满 6 秒时使用长句增强</label>
+  </section>
   <div id="customFields" hidden>
     <label>接口地址 *<input type="url" id="endpoint" placeholder="https://api.example.com/v1" autocapitalize="off" spellcheck="false"></label>
     <label>模型 ID<input id="model" maxlength="120" placeholder="已识别服务可留空" autocapitalize="off" spellcheck="false"></label>
