@@ -1,0 +1,5 @@
+Paraformer Chinese large INT8, ModelScope iic (Alibaba), converted by Fangjun Kuang.
+Apache License 2.0. See asr/Notices/Apache-2.0.txt.
+https://huggingface.co/csukuangfj/sherpa-onnx-paraformer-zh-2023-09-14/tree/def027084691107096b5ebba69785756d63de6c5
+https://www.modelscope.cn/models/iic/speech_paraformer-large-vad-punc_asr_nat-zh-cn-16k-common-vocab8404-onnx
+Unmodified model.int8.onnx and tokens.txt.

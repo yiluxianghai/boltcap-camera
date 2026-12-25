@@ -2,3 +2,5 @@ Chinese streaming Zipformer 14M INT8 (2023-02-23), Apache-2.0
 https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-zh-14M-2023-02-23
 ONNX Runtime Web 1.22.0, MIT, Microsoft
 https://www.npmjs.com/package/onnxruntime-web/v/1.22.0
+
+waterproof-v2.onnx is a modified Zipformer joiner fine-tuned on synthetic Chinese waterproofing speech (round 2). Apache-2.0.
